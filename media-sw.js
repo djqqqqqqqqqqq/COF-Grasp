@@ -64,8 +64,9 @@ self.addEventListener('fetch', event => {
   const header = request.headers.get('Range');
   const range = header && /^bytes=(\d*)-(\d*)$/.exec(header);
   if (header && (!movie(path) || !range || !(range[1] || range[2]))) return;
-  // An uncached chapter jump should not wait for the entire long demo to buffer.
-  if (path === demo && range && range[1] !== '0') {
+  // Keep the first request and chapter seeks on the same native range path.
+  // A synthetic initial range can conflict with the server's validators on seek.
+  if (path === demo && range) {
     event.respondWith(caches.open(store).then(cache => cache.match(request.url)).then(
       hit => hit ? playback(hit,range) : fetch(request)
     ));

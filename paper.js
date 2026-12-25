@@ -318,7 +318,7 @@ function galleryAssets() {
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=6');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=7');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -373,13 +373,21 @@ async function warmGallery() {
     label.textContent = (paused ? 'Cache paused' : 'Caching media') + ' · ' +
       Math.floor(progress.value*100/progress.max)+'%';
   }
+  function buffering() {
+    return (!demo.paused && demo.readyState < 3) ||
+      (inView && grid && !grid.paused && (restoring || grid.readyState < 3)) ||
+      (trialsVisible && clips.some(v => !v.paused && v.readyState < 3));
+  }
   function pump(urgent) {
     if (paused || !navigator.onLine) return;
     // Leave capacity for media the visitor is actually watching.
-    const watching = !demo.paused || (inView && (restoring || grid?.readyState < 3))
-      || (trialsVisible && clips.some(v => !v.paused && v.readyState < 3));
-    const limit = urgent ? Math.min(running + 1, parallel + 1) : watching ? 1 : parallel;
+    const busy = !demo.paused || trialsVisible || buffering();
+    const limit = urgent ? Math.min(running + 1, parallel + 1) : busy ? 1 : parallel;
     while (queue.length && running < limit) {
+      if (!demo.paused && queue[0] === demo.getAttribute('src')) {
+        if (queue.length === 1) break;
+        queue.push(queue.shift());
+      }
       const path = queue.shift();
       running++;
       request(path,path===urgent).then(saved => {
@@ -390,7 +398,7 @@ async function warmGallery() {
           if (path === 'workspace/hand.js') workspaceFrame.loading = 'eager';
           if (progress.value === progress.max) {
             while (images.length) warmFigure();
-          } else if (!watching && progress.value >= 2) warmFigure();
+          } else if (progress.value >= 2 && !buffering()) warmFigure();
         } else {
           queue.push(path);
           if (saved === false || ++failures >= 3) paused = true;
@@ -416,6 +424,7 @@ async function warmGallery() {
     if (urgent && queue[0]===paths[0]) pump(queue[0]);
   };
   window.addEventListener('online',()=>pump());
+  demo.addEventListener('pause',()=>pump());
   refresh();
   pump();
 }
@@ -426,6 +435,14 @@ if (location.protocol !== 'file:' && window.isSecureContext && 'serviceWorker' i
 // Each real-world trial keeps its own timeline and the visitor's pause choice.
 // Start the group together in view, and release decoding work off screen.
 const trials = document.querySelector('.real-clips');
+// Move the trials to the front shortly before they come into view.
+const nearTrials = new IntersectionObserver(([entry]) => {
+  if (entry.isIntersecting && prioritize) {
+    prioritize(clips.map(v=>v.getAttribute('src')));
+    nearTrials.disconnect();
+  }
+}, {rootMargin:'800px'});
+nearTrials.observe(trials);
 const stopped = new Set(motion.matches || restricted ? clips : []);
 let trialsVisible = false;
 function playTrial(video) {
