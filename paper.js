@@ -404,7 +404,7 @@ function galleryAssets() {
   for (const [i,id] of objects.entries()) {
     if (i || !eagerGrid) list.push(gridPath(id,'final'));
     if (real[i]) list.push(real[i]);
-    if (i === 2) list.push('assets/objects.js','workspace/hand.js');
+    if (i === 2) list.push('assets/objects.js?v=2','workspace/hand.js');
   }
   for (const phase of phases.slice(1)) {
     for (const id of objects) list.push(gridPath(id,phase));
@@ -414,7 +414,7 @@ function galleryAssets() {
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=8');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=9');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -446,7 +446,7 @@ async function warmGallery() {
   }
   function preparePanel(path) {
     if (path === 'workspace/hand.js') workspaceFrame.loading = 'eager';
-    if (path === 'assets/objects.js') document.dispatchEvent(new Event('objects-ready'));
+    if (path === 'assets/objects.js?v=2') document.dispatchEvent(new Event('objects-ready'));
   }
   if (!restricted) inventory.forEach(preparePanel);
   const cached = new Set(inventory);

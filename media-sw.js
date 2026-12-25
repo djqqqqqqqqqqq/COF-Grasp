@@ -13,7 +13,7 @@ function movie(path) {
   return grids.test(path) || gallery.test(path) || path === demo || real.test(path);
 }
 function allowed(path) {
-  return path === 'assets/objects.js' || path === 'workspace/hand.js' ||
+  return path === 'assets/objects.js?v=2' || path === 'workspace/hand.js' ||
     movie(path) || sheet.test(path) || segment.test(path);
 }
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
