@@ -1,4 +1,4 @@
-// Only the published gallery and geometry are immutable within this media revision.
+// Only immutable media and geometry are cached. The page and controls update normally.
 // Change the cache version when replacing a render or mesh at the same URL.
 const store = 'cof-grasp-media-v1';
 const scope = self.registration.scope;
@@ -6,9 +6,14 @@ const pending = new Map();
 const grids = /^assets\/grid12\/O\d\d-(?:init|stage[12]|final)\.mp4$/;
 const gallery = /^assets\/(?:edge01|iris|upright)\/grasps\/O\d\d\/(?:linkerhand|shadowhand|allegrohand)\/0[123]\/(?:init|stage[12]|final)\.mp4$/;
 const sheet = /^assets\/grid\/O\d\d-(?:init|stage[12]|final)\.webp$/;
+const demo = 'assets/demo-12fps.mp4';
+const real = /^assets\/12fps\/real\/[a-z]+\.mp4$/;
+function movie(path) {
+  return grids.test(path) || gallery.test(path) || path === demo || real.test(path);
+}
 function allowed(path) {
   return path === 'assets/objects.js' || path === 'workspace/hand.js' ||
-    gallery.test(path) || grids.test(path) || sheet.test(path);
+    movie(path) || sheet.test(path);
 }
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
@@ -58,13 +63,20 @@ self.addEventListener('fetch', event => {
   if (!allowed(path)) return;
   const header = request.headers.get('Range');
   const range = header && /^bytes=(\d*)-(\d*)$/.exec(header);
-  if (header && ((!gallery.test(path) && !grids.test(path)) || !range || !(range[1] || range[2]))) return;
+  if (header && (!movie(path) || !range || !(range[1] || range[2]))) return;
+  // An uncached chapter jump should not wait for the entire long demo to buffer.
+  if (path === demo && range && range[1] !== '0') {
+    event.respondWith(caches.open(store).then(cache => cache.match(request.url)).then(
+      hit => hit ? playback(hit,range) : fetch(request)
+    ));
+    return;
+  }
   const result = getAsset(path, false);
   event.waitUntil(result.then(asset => asset.saved).catch(() => {}));
   event.respondWith(result.then(asset => playback(asset.response.clone(), range), () => fetch(request)));
 });
 
-// Each page requests at most two background files at a time. No queue survives closing it.
+// The page schedules warmups. Closing it leaves only in-flight requests.
 self.addEventListener('message', event => {
   const {data, source, ports} = event;
   if (!source?.url.startsWith(scope) || !ports[0]) return;
@@ -73,8 +85,10 @@ self.addEventListener('message', event => {
     if (data === 'inventory') {
       const keys = await (await caches.open(store)).keys();
       reply(keys.map(key => key.url.slice(scope.length)));
-    } else if (typeof data === 'string' && allowed(data)) {
-      const {response, saved} = await getAsset(data, true);
+    } else {
+      const path = typeof data === 'string' ? data : data?.ahead;
+      if (typeof path !== 'string' || !allowed(path)) return reply(null);
+      const {response, saved} = await getAsset(path, typeof data === 'string');
       reply(response.status === 200 ? await saved : null);
     }
   })().catch(() => reply(null)));

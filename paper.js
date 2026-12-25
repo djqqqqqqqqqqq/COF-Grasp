@@ -51,8 +51,41 @@ const hands = document.querySelector('.hands');
 const stages = document.querySelector('#grasp-stages');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const tiles = [];
-let grid, gridURL, preview, previewURL, selectedSeries, resumeWarmup, startTimer;
+let grid, gridURL, preview, previewURL, selectedSeries, selectedPhase, prioritize;
 let inView = false, resumeAt = 0, restoring = false;
+const restricted = navigator.connection?.saveData || navigator.connection?.type === 'cellular' ||
+  ['slow-2g','2g'].includes(navigator.connection?.effectiveType);
+
+// A whole stage fits in a single small WebP. Decode these during the first visit,
+// so even a cold video can be shown at the correct pose in the click handler.
+const atlases = new Map();
+for (const link of document.querySelectorAll('link[data-atlas]')) {
+  const phase = link.dataset.atlas;
+  const image = new Image();
+  image.src = link.href;
+  image.decode().then(() => {
+    atlases.set(phase,image);
+    if (phase === selectedPhase && !hands.classList.contains('has-preview')) showAtlas();
+  }).catch(() => {}); // The individual sheet and movie load independently.
+}
+
+function showAtlas() {
+  const image = atlases.get(selectedPhase);
+  if (!image) return;
+  const i = Number(selectedSeries.slice(1))-1;
+  drawPreview(image,i%6,Math.floor(i/6),6,4);
+}
+
+function drawPreview(image,x=0,y=0,cols=1,rows=1) {
+  const w = image.naturalWidth/(cols*3), h = image.naturalHeight/(rows*3);
+  for (const {canvas,ctx,col,row} of tiles) {
+    if (!canvas.classList.contains('decoded')) {
+      ctx.drawImage(image,(x*3+col)*w,(y*3+row)*h,w,h,0,0,canvas.width,canvas.height);
+    }
+  }
+  hands.classList.add('has-preview');
+}
+
 for (const [col,column] of hands.querySelectorAll('figure').entries()) {
   const first = column.querySelector('.hand-media');
   const caption = column.querySelector('figcaption');
@@ -64,16 +97,18 @@ for (const [col,column] of hands.querySelectorAll('figure').entries()) {
     const canvas = button.querySelector('canvas');
     const ctx = canvas.getContext('2d', {alpha:false});
     const tile = {row,col,cell,button,toggle,canvas,ctx,name:caption.textContent,time:0};
-    button.style.setProperty('--row',row*50+'%');
     tiles.push(tile);
     toggle.onclick = () => {
       if (grid?.error) releaseGrid();
       else tile.paused = !tile.paused;
       updateRotation();
-      resumeWarmup?.();
     };
+    onIntent(button, () => tile.original);
     button.onclick = () => {
-      openViewer(tile.original,tile.title,true,true);
+      const ready = hands.classList.contains('has-preview') || canvas.classList.contains('decoded');
+      const poster = ready && location.protocol !== 'file:' ? canvas.toDataURL('image/jpeg',.9)
+        : tile.original.replace(/\.mp4$/,'.jpg');
+      openViewer(tile.original,tile.title,true,true,poster);
       player.currentTime = tile.time;
     };
   }
@@ -96,8 +131,7 @@ function loadPreview() {
   image.fetchPriority = 'high';
   image.onload = () => {
     if (preview !== image) return;
-    hands.style.setProperty('--sheet','url("'+previewURL+'")');
-    hands.classList.add('has-preview');
+    drawPreview(image);
   };
   image.src = previewURL;
 }
@@ -148,15 +182,10 @@ function loadGrid() {
     }
     video.requestVideoFrameCallback(draw);
   }
-  video.onloadeddata = video.onseeked = restore;
-  video.oncanplay = () => {
-    restore();
-    resumeWarmup?.();
-  };
+  video.onloadeddata = video.onseeked = video.oncanplay = restore;
   video.onerror = () => {
     if (grid!==video) return;
     updateRotation();
-    resumeWarmup?.();
   };
   video.src = gridURL;
   video.requestVideoFrameCallback(draw);
@@ -168,8 +197,9 @@ function updateRotation() {
     toggle.title = grid?.error ? 'Video unavailable. Retry playback' : '';
     toggle.setAttribute('aria-label',(grid?.error?'Retry ':paused?'Play ':'Pause ')+title);
   }
-  const active = inView && !startTimer && !document.hidden && !viewer.open;
+  const active = inView && !document.hidden && !viewer.open;
   const play = tiles.some(tile=>!tile.paused);
+  hands.setAttribute('aria-busy',String(active && play && !grid?.error && (!grid || restoring)));
   if (!active || (!play && !tiles.some(t=>t.time))) return grid?.pause();
   if (grid?.error) return;
   if (!grid) loadGrid();
@@ -180,7 +210,6 @@ function updateRotation() {
     if (error.name==='AbortError' || grid!==video) return;
     tiles.forEach(tile=>tile.paused=true);
     updateRotation();
-    resumeWarmup?.();
   });
 }
 
@@ -196,13 +225,11 @@ function showGrasps() {
   resumeAt = changed ? 0 : (tiles.find(t=>!t.paused) || tiles[0]).time;
   releaseGrid();
   selectedSeries = series;
-  clearTimeout(startTimer);
+  selectedPhase = phase;
   gridURL = gridPath(series,phase);
   preview = null;
   previewURL = previewPath(series,phase);
   hands.classList.remove('has-preview');
-  hands.style.removeProperty('--sheet');
-  if (inView) loadPreview();
   hands.style.setProperty('--zoom',crop.zoom);
   hands.style.setProperty('--ratio',crop.ratio);
   hands.style.gridTemplateColumns = crop.cols || '';
@@ -221,22 +248,36 @@ function showGrasps() {
     cell.style.setProperty('--slide',(upright ? -1 : 1)*crop.slide[hand][row]+'%');
     tile.original = clipPath(series,hand,slot,phase);
   }
-  startTimer = setTimeout(() => {
-    startTimer = 0;
-    updateRotation();
-  },60);
+  showAtlas();
+  if (inView) loadPreview();
   updateRotation();
+  // Stage switches usually follow object selection. Move this set ahead of unrelated clips.
+  if (inView) prioritize?.([...stages.querySelectorAll('button')].reverse()
+    .filter(b=>b.dataset.phase!==phase).map(b=>gridPath(series,b.dataset.phase)));
+}
+
+// Start likely selections before the click without flooding the network during a sweep.
+function onIntent(button,path) {
+  let timer;
+  const hint = () => prioritize?.([path()],true);
+  button.addEventListener('pointerenter', () => {
+    timer = setTimeout(hint,70);
+  });
+  button.addEventListener('pointerleave', () => clearTimeout(timer));
+  button.addEventListener('focus',hint);
+  button.addEventListener('pointerdown',hint);
 }
 
 for (const choice of document.querySelectorAll('[data-object], #grasp-stages button')) {
-  choice.onfocus = choice.onpointerenter = () => {
-    if (choice.getAttribute('aria-pressed') === 'true' || navigator.connection?.saveData) return;
-    const image = new Image();
-    image.src = previewPath(choice.dataset.series || selectedSeries,
-      choice.dataset.phase || stages.querySelector('[aria-pressed="true"]').dataset.phase);
-  };
+  onIntent(choice, () => gridPath(choice.dataset.series || selectedSeries,
+    choice.dataset.phase || selectedPhase));
   choice.onclick = () => {
     if (choice.getAttribute('aria-pressed') === 'true') return;
+    if (choice.dataset.series && !motion.matches) {
+      const previous = choice.parentElement.querySelector('[aria-pressed="true"]');
+      const dx = previous.offsetTop === choice.offsetTop ? previous.offsetLeft - choice.offsetLeft : 0;
+      choice.style.setProperty('--entry',Math.max(-24,Math.min(dx,24))+'px');
+    }
     selectButton(choice);
     showGrasps();
   };
@@ -246,7 +287,6 @@ const visibility = new IntersectionObserver(entries => {
   inView = entries[entries.length-1].isIntersecting;
   if (inView) loadPreview();
   updateRotation();
-  if (!inView) resumeWarmup?.();
 });
 visibility.observe(hands);
 const nearby = new IntersectionObserver(([entry]) => {
@@ -277,19 +317,30 @@ for (const group of document.querySelectorAll('.switches')) {
 function galleryAssets() {
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
   const phases = [...stages.querySelectorAll('button')].map(b => b.dataset.phase).reverse();
-  const list = [];
-  list.push(previewPath(objects[0],'final'),gridPath(objects[0],'final'));
-  for (const id of objects.slice(1)) list.push(previewPath(id,'final'));
-  list.push('assets/objects.js','workspace/hand.js');
-  for (const id of objects.slice(1)) list.push(gridPath(id,'final'));
+  const real = [...document.querySelectorAll('[data-movie]')].map(a=>a.getAttribute('href'));
+  const list = [gridPath(objects[0],'final'),demo.getAttribute('src'),
+    'assets/objects.js','workspace/hand.js'];
+  // Interleave real clips with the default grid, before intermediate stages.
+  for (const [i,id] of objects.entries()) {
+    if (i) list.push(gridPath(id,'final'));
+    if (real[i]) list.push(real[i]);
+  }
   for (const phase of phases.slice(1)) {
-    for (const id of objects) list.push(previewPath(id,phase),gridPath(id,phase));
+    for (const id of objects) list.push(gridPath(id,phase));
+  }
+  for (const phase of phases) for (const id of objects) list.push(previewPath(id,phase));
+  // Full-resolution, single-view movies are last unless the user points at a tile.
+  for (const phase of phases) for (const id of objects) {
+    for (const {button,row} of tiles) {
+      const hand = button.dataset.hand;
+      list.push(clipPath(id,hand,graspViews[id][hand][row],phase));
+    }
   }
   return list;
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=4');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=5');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -297,18 +348,19 @@ async function warmGallery() {
     }));
   }
   const registration = await navigator.serviceWorker.ready;
-  function request(path) {
+  function request(path,urgent = false) {
     return new Promise(resolve => {
       const {port1,port2} = new MessageChannel();
       port1.onmessage = ({data}) => {
         port1.close();
         resolve(data);
       };
-      registration.active.postMessage(path,[port2]);
+      registration.active.postMessage(urgent ? {ahead:path} : path,[port2]);
     });
   }
   const inventory = await request('inventory');
   if (!inventory) return;
+  if (!restricted) document.getElementById('finger-workspace').loading = 'eager';
   const cached = new Set(inventory);
   const assets = galleryAssets();
   const queue = assets.filter(path => !cached.has(path));
@@ -317,26 +369,23 @@ async function warmGallery() {
   const progress = status.querySelector('progress');
   const toggle = status.querySelector('button');
   const label = status.querySelector('span');
-  const net = navigator.connection;
-  let paused = net?.saveData || net?.type === 'cellular' || ['slow-2g','2g'].includes(net?.effectiveType);
+  let paused = restricted;
+  const parallel = navigator.connection?.effectiveType === '3g' ? 4 : 8;
   let running = 0, failures = 0;
   progress.max = assets.length;
   progress.value = assets.length - queue.length;
   function refresh() {
     status.hidden = progress.value === progress.max;
     toggle.textContent = paused ? 'Resume' : 'Pause';
-    label.textContent = (paused ? 'Cache paused' : 'Caching gallery') + ' · ' +
+    label.textContent = (paused ? 'Cache paused' : 'Caching media') + ' · ' +
       Math.floor(progress.value*100/progress.max)+'%';
   }
-  function pump() {
+  function pump(urgent) {
     if (paused || !navigator.onLine) return;
-    const playing = !demo.paused || viewer.open;
-    if ((!demo.paused && demo.readyState < 4) || (viewer.open && !player.hidden && player.readyState < 4)) return;
-    if (inView && !grid?.error && tiles.some(t => !t.paused) && (!grid || grid.readyState<3)) return;
-    while (queue.length && running < (playing ? 1 : 2)) {
+    while (queue.length && running < parallel + (urgent ? 1 : 0)) {
       const path = queue.shift();
       running++;
-      request(path).then(saved => {
+      request(path,path===urgent).then(saved => {
         running--;
         if (saved) {
           progress.value++;
@@ -356,25 +405,36 @@ async function warmGallery() {
     refresh();
     pump();
   };
-  resumeWarmup = pump;
-  window.addEventListener('online',pump);
-  demo.addEventListener('canplaythrough',pump);
-  player.addEventListener('canplaythrough',pump);
-  demo.addEventListener('pause',pump);
-  viewer.addEventListener('close',pump);
+  prioritize = (paths,urgent=false) => {
+    if (paused) return;
+    for (let j=paths.length-1;j>=0;j--) {
+      const path = paths[j];
+      const i = queue.indexOf(path);
+      if (i >= 0) queue.unshift(...queue.splice(i,1));
+    }
+    if (urgent && queue[0]===paths[0]) pump(queue[0]);
+  };
+  window.addEventListener('online',()=>pump());
   refresh();
   pump();
 }
 if (location.protocol !== 'file:' && window.isSecureContext && 'serviceWorker' in navigator) {
   warmGallery().catch(() => { document.querySelector('#gallery-cache').hidden = true; });
 }
+if (!restricted) {
+  for (const image of document.querySelectorAll('img[loading="lazy"]')) {
+    image.fetchPriority = 'low';
+    image.loading = 'eager';
+  }
+}
 
-function openViewer(url, title, isMovie, loop = false) {
+function openViewer(url, title, isMovie, loop = false, poster = '') {
   viewer.querySelector('strong').textContent = title;
   viewer.querySelector('a').href = url;
   player.hidden = !isMovie;
   enlarged.hidden = isMovie;
   if (isMovie) {
+    player.poster = poster;
     player.loop = loop;
     player.src = url;
   } else {
@@ -387,13 +447,15 @@ function openViewer(url, title, isMovie, loop = false) {
   if (isMovie) player.play().catch(() => player.focus());
 }
 for (const link of document.querySelectorAll('[data-image], [data-movie]')) {
+  if (link.hasAttribute('data-movie')) onIntent(link, () => link.getAttribute('href'));
   link.onclick = event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const title = link.dataset.caption || link.querySelector('img').alt;
-    openViewer(link.href, title, link.hasAttribute('data-movie'));
+    openViewer(link.href, title, link.hasAttribute('data-movie'), false, link.querySelector('img').src);
   };
 }
+
 viewer.querySelector('button').onclick = () => viewer.close();
 viewer.onclick = event => { if (event.target === viewer) viewer.close(); };
 viewer.addEventListener('close', () => {
