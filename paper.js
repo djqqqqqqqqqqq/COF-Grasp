@@ -80,7 +80,7 @@ for (const [col,column] of hands.querySelectorAll('figure').entries()) {
 }
 
 function gridPath(series,phase) {
-  return 'assets/grid30/'+series+'-'+phase+'.mp4';
+  return 'assets/grid12/'+series+'-'+phase+'.mp4';
 }
 function clipPath(series,hand,slot,phase) {
   const upright = uprightSlots.has([series,hand,slot].join('/'));
@@ -289,7 +289,7 @@ function galleryAssets() {
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=3');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=4');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {

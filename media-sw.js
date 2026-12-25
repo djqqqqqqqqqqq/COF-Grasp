@@ -3,7 +3,7 @@
 const store = 'cof-grasp-media-v1';
 const scope = self.registration.scope;
 const pending = new Map();
-const grids = /^assets\/grid30\/O\d\d-(?:init|stage[12]|final)\.mp4$/;
+const grids = /^assets\/grid12\/O\d\d-(?:init|stage[12]|final)\.mp4$/;
 const gallery = /^assets\/(?:edge01|iris|upright)\/grasps\/O\d\d\/(?:linkerhand|shadowhand|allegrohand)\/0[123]\/(?:init|stage[12]|final)\.mp4$/;
 const sheet = /^assets\/grid\/O\d\d-(?:init|stage[12]|final)\.webp$/;
 function allowed(path) {
