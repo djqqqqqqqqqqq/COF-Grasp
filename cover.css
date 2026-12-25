@@ -74,7 +74,7 @@
   border-radius: 30px;
   font: 500 16px/1.35 system-ui, sans-serif;
 }
-#cover .resources svg {width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round}
+#cover .resources svg {width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round}
 #cover .resources a {color: #fff; background: #24262a; text-decoration: none}
 #cover .resources .star-link svg {fill: #ffce53; stroke: #ffce53}
 #cover .resources a:hover {background: #08090a}
@@ -133,14 +133,27 @@
 @media(max-width: 730px) {
   #cover .resources {gap: 6px; flex-wrap: wrap}
   #cover .resources > * {min-width: 0; padding-inline: clamp(6px, 2vw, 11px); gap: 4px; font-size: 14px; white-space: nowrap}
+  #cover .resources svg {width: 18px; height: 18px}
   #cover .resources .star-link span span {display: none}
 }
 @media(max-width: 365px) {
   .chapters {grid-template-columns: repeat(2,1fr)}
   #cover .authors {max-width: 270px}
-  #cover .resources {gap: 4px}
-  #cover .resources > * {font-size: 13px; padding-inline: 5px}
 }
 @media(max-width: 455px) {
-  #cover .resources > :not(.star-link) svg {display: none}
+  #cover .resources {gap: 4px}
+  #cover .resources > * {padding-inline: 6px; gap: 3px; font-size: 13.5px}
+  #cover .resources svg {width: 16px; height: 16px}
+}
+@media(max-width: 400px) {
+  #cover .resources > * {font-size: 13px; padding-inline: 5px}
+}
+@media(max-width: 379px) {
+  #cover .resources .star-link {min-width: 36px}
+  #cover .resources .star-link span {display: none}
+}
+@media(max-width: 359px) {
+  #cover .resources {gap: 3px}
+  #cover .resources svg {width: 15px; height: 15px}
+  #cover .resources > * {font-size: 12px; padding-inline: 3px; gap: 2px}
 }

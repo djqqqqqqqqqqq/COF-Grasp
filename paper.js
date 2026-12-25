@@ -3,8 +3,9 @@ const start = document.querySelector('.start');
 const chapters = [...document.querySelectorAll('[data-time]')];
 const hlsScript = document.getElementById('hls-player');
 const playlist = 'assets/demo-parts/index.m3u8';
-const limitedData = navigator.connection?.saveData || navigator.connection?.type === 'cellular' ||
+const saveData = navigator.connection?.saveData ||
   ['slow-2g','2g'].includes(navigator.connection?.effectiveType);
+const limitedData = saveData || navigator.connection?.type === 'cellular';
 let stream, manifestReady = false, onScreen = false, resumeDemo = false, started = false;
 let requestedTime = 0, pendingPlay = false;
 let playerReady = location.protocol === 'file:' || !!window.Hls;
@@ -153,6 +154,7 @@ const tiles = [];
 let grid, gridURL, preview, previewURL, selectedSeries, selectedPhase, prioritize;
 let inView = false, resumeAt = 0, restoring = false;
 const restricted = limitedData;
+const eagerGrid = !motion.matches && !saveData;
 
 // A whole stage fits in a single small WebP. Decode these during the first visit,
 // so even a cold video can be shown at the correct pose in the click handler.
@@ -218,7 +220,7 @@ function loadPreview() {
     if (preview !== image) return;
     drawPreview(image);
   };
-  image.src = previewURL;
+  image.src = previewURL === hands.dataset.cover ? hands.dataset.preview : previewURL;
 }
 
 // One decoded movie per object and stage. Each canvas copies only its own cell.
@@ -332,7 +334,9 @@ function showGrasps() {
     cell.style.setProperty('--slide',(upright ? -1 : 1)*crop.slide[hand][row]+'%');
   }
   showAtlas();
-  if (inView) loadPreview();
+  loadPreview();
+  // Prepare a single selected movie now. Playback stays gated by visibility.
+  if (eagerGrid) loadGrid();
   updateRotation();
   // Stage switches usually follow object selection. Move this set ahead of unrelated clips.
   if (inView) prioritize?.([...stages.querySelectorAll('button')].reverse()
@@ -368,17 +372,9 @@ for (const choice of document.querySelectorAll('[data-object], #grasp-stages but
 showGrasps();
 const visibility = new IntersectionObserver(entries => {
   inView = entries[entries.length-1].isIntersecting;
-  if (inView) loadPreview();
   updateRotation();
 });
 visibility.observe(hands);
-const nearby = new IntersectionObserver(([entry]) => {
-  if (entry.isIntersecting) {
-    loadPreview();
-    nearby.disconnect();
-  }
-}, {rootMargin:'450px'});
-nearby.observe(hands);
 document.addEventListener('visibilitychange',updateRotation);
 
 // Keep each set of switches independently navigable.
@@ -402,17 +398,19 @@ function galleryAssets() {
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
   const phases = [...stages.querySelectorAll('button')].map(b => b.dataset.phase).reverse();
   const real = clips.map(video=>video.getAttribute('src'));
-  const list = [gridPath(objects[0],'final'),real[0],'assets/objects.js','workspace/hand.js'];
+  // Leave the eager first grid and its inline cover out of the background queue.
+  const list = [];
   // Interleave real clips with the default grid, before intermediate stages.
   for (const [i,id] of objects.entries()) {
-    if (i) list.push(gridPath(id,'final'));
-    if (i && real[i]) list.push(real[i]);
+    if (i || !eagerGrid) list.push(gridPath(id,'final'));
+    if (real[i]) list.push(real[i]);
+    if (i === 2) list.push('assets/objects.js','workspace/hand.js');
   }
   for (const phase of phases.slice(1)) {
     for (const id of objects) list.push(gridPath(id,phase));
   }
   for (const phase of phases) for (const id of objects) list.push(previewPath(id,phase));
-  return list;
+  return list.filter(path => path !== hands.dataset.cover);
 }
 
 async function warmGallery() {
