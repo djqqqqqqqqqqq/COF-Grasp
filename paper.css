@@ -50,7 +50,38 @@ figure img, figure video, .frame img {display: block; width: 100%; height: auto}
 .hand-media + .hand-media {margin-top: 6px}
 .hand-media {position: relative}
 .hands [data-hand] {position: relative; display: block; width: 100%; height: calc(var(--cell-width) / var(--ratio)); cursor: zoom-in; overflow: hidden}
-.hands video {position: absolute; width: var(--cell-width); top: 50%; left: 50%; translate: -50% 0; pointer-events: none; transform: translateY(calc(-50% + var(--slide))) scale(var(--zoom))}
+.hands video, .hands [data-hand]::before {position: absolute; width: var(--cell-width); aspect-ratio: 4/3; top: 50%; left: 50%; translate: -50% 0; pointer-events: none; transform: translateY(calc(-50% + var(--slide))) scale(var(--zoom))}
+.hands [data-hand]::before {
+  content: "";
+  background: var(--sheet,none) var(--column) var(--row) / 300% 300% no-repeat;
+}
+.hands [data-hand="linkerhand"] {--column: 0%}
+.hands [data-hand="shadowhand"] {--column: 50%}
+.hands [data-hand="allegrohand"] {--column: 100%}
+.hands video:not(.decoded) {opacity: 0}
+.hands [data-hand]:has(.decoded)::before {display: none}
+.hands:not(.has-preview) [data-hand]:not(:has(.decoded))::after,
+.model[aria-busy="true"]::after {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px;
+  border: 2px solid #e2e5e9; border-top-color: #888f97; border-radius: 50%;
+  animation: waiting .8s linear 1s infinite, reveal 1s step-end;
+}
+@keyframes reveal {from {opacity: 0} to {opacity: 1}}
+#gallery-cache:not([hidden]) {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  margin: 14px auto 0; font-size: 14px; color: #59616b; font-variant-numeric: tabular-nums;
+}
+#gallery-cache progress {width: clamp(72px,15vw,160px); height: 6px; accent-color: #68798c}
+#gallery-cache button {border-bottom: 1px solid #a5abb0; line-height: 1.3; color: #303942}
+#gallery-cache button:hover {color: #000; border-color: currentColor}
+@media print {
+  #gallery-cache:not([hidden]) {display:none}
+}
+.model[aria-busy="true"] {position: relative}
+@keyframes waiting {to {transform: rotate(1turn)}}
+@media (prefers-reduced-motion: reduce) {
+  .hands:not(.has-preview) [data-hand]::after, .model[aria-busy="true"]::after {animation: none}
+}
 .hands .play-hand.retry::after {content: '↻'; margin: 0; width: auto; height: auto; color: white; font-size: 21px; border: none}
 @media (max-width: 530px) and (hover: none) and (pointer: coarse) {
   .hands .play-hand.playing:not(:active,:focus-visible) {background: rgb(116 116 116 / .18); opacity: .4}

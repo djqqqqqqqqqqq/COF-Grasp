@@ -8,12 +8,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>COF-Grasp Project Page · Shanghai Jiao Tong University</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="paper.css">
+  <link rel="stylesheet" href="paper.css?v=2">
   <link rel="stylesheet" href="cover.css">
   <script defer src="assets/grasp-views.js"></script>
-  <script defer src="paper.js"></script>
-  <script defer src="assets/objects.js"></script>
-  <script defer src="objects.js"></script>
+  <script defer src="paper.js?v=2"></script>
+  <script defer src="objects.js?v=2" data-src="assets/objects.js"></script>
 </head>
 <body id="top">
   <a class="skip" href="#video">Skip to demonstration</a>
@@ -173,6 +172,11 @@
           </div>
           <figcaption>Allegro Hand</figcaption>
         </figure>
+      </div>
+      <div id="gallery-cache" hidden>
+        <span></span>
+        <progress aria-label="Gallery files cached"></progress>
+        <button type="button" title="Save gallery and model files on this device (up to 327 MB)"></button>
       </div>
     </section>
 
