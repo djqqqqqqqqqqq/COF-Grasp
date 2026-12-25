@@ -1,0 +1,303 @@
+* {box-sizing: border-box}
+:root {--ink: #181818; --accent: #000; --muted: #555; --rule: #dedede; scroll-padding-top: 16px}
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  font: 17px/1.55 Lato, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+[hidden] {display: none !important}
+a {color: inherit; text-underline-offset: 3px}
+button {font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer}
+:focus-visible {outline: 2px solid #222; outline-offset: 4px}
+.skip {position: fixed; left: 0; top: -10rem; background: white; z-index: 6; padding: 10px}
+.skip:focus {top: 0}
+.wrap {width: min(1200px, 92%); margin: auto}
+section {padding: 27px 0 18px}
+section:last-of-type {border: none; padding-bottom: 70px}
+h2, h3, p, figure {margin: 0}
+h2, h3 {color: #000; font-weight: 400; text-align: left; line-height: 1.25; text-wrap: balance}
+h2 {font-size: 32px; margin-bottom: 17px; padding-bottom: 8px; border-bottom: 1px solid var(--rule); letter-spacing: -.015em}
+h3 {font-size: 24px; margin: 36px auto 13px}
+main p {margin: 0 auto; text-align: justify; text-align-last: start; text-wrap: pretty}
+p + p {margin-top: 12px}
+figcaption {font-size: 15px; line-height: 1.5; color: var(--muted); margin: 14px auto 0; text-wrap: pretty}
+figure {margin: 24px auto 0}
+figure a {display: block; cursor: zoom-in}
+figure img, figure video, .frame img {display: block; width: 100%; height: auto}
+.plate p:first-child {margin-top: 25px}
+.switches {display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 27px; margin: 21px auto 0; font-size: 18px}
+.switches button {padding: 6px 0; line-height: 1.45; border-bottom: 2px solid transparent; color: #555}
+.switches button:hover {border-color: #aaa; color: #000}
+.switches button[aria-pressed="true"] {border-color: #000; color: #000; font-weight: 700}
+.plates {justify-content: space-between; padding-inline: 1.5%}
+/* Keep the original initialization framing. Later stages share the enlarged framing. */
+.hands {
+  --frame-span: min(97vw,1480px);
+  --cell-width: calc((var(--frame-span) - 8px) / 3);
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  width: var(--frame-span);
+  margin-inline: calc((100% - var(--frame-span))/2);
+  gap: 4px;
+}
+.hands.initial {--frame-span: min(96vw,1380px)}
+@media (min-width: 1024px) {
+  #grasps:has([data-series="O18"][aria-pressed="true"]) .hands.initial {--frame-span: min(98vw,1576px)}
+}
+.hands figure {margin: 14px 0 0; display: flex; flex-direction: column}
+.hand-media + .hand-media {margin-top: 6px}
+.hand-media {position: relative}
+.hands [data-hand] {position: relative; display: block; width: 100%; height: calc(var(--cell-width) / var(--ratio)); cursor: zoom-in; overflow: hidden}
+.hands video {position: absolute; width: var(--cell-width); top: 50%; left: 50%; translate: -50% 0; pointer-events: none; transform: translateY(calc(-50% + var(--slide))) scale(var(--zoom))}
+.hands .play-hand.retry::after {content: '↻'; margin: 0; width: auto; height: auto; color: white; font-size: 21px; border: none}
+@media (max-width: 530px) and (hover: none) and (pointer: coarse) {
+  .hands .play-hand.playing:not(:active,:focus-visible) {background: rgb(116 116 116 / .18); opacity: .4}
+}
+.hands figcaption {text-align: center; margin: auto auto 0; padding-top: 8px; font-weight: 700; color: #111; font-size: 20px}
+/* Uniform object labels and single-line captions. */
+.objects {
+  display: grid;
+  grid-template-columns: repeat(11,minmax(0,1fr));
+  gap: 5px 0;
+  font-size: clamp(14px,1.24vw,16px);
+}
+.objects button {
+  position: relative;
+  display: block;
+  height: 100%;
+  padding: 6px 1px;
+  border: 0;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+}
+.objects button::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 0;
+  width: min(62%,60px);
+  height: 2px;
+  background: transparent;
+}
+.objects button:hover::after {background: #bbb}
+.objects button[aria-pressed="true"]::after {background: #202124}
+#grasp-stages {gap: 3px clamp(14px,3.2vw,44px); margin: 16px auto 0; font-size: 17px}
+#grasp-stages button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 0;
+  padding: 7px 2px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: #575a60;
+}
+#grasp-stages button::before {
+  content: "";
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #adb0b6;
+  border-radius: 50%;
+}
+#grasp-stages button:hover, #grasp-stages button[aria-pressed="true"] {color: #101114}
+#grasp-stages button:hover::before {border-color: #555}
+#grasp-stages button[aria-pressed="true"]::before {background: #202124; border-color: #202124; box-shadow: inset 0 0 0 2px white}
+@media (max-width: 1139px) {
+  .objects {grid-template-columns: repeat(8,minmax(0,1fr))}
+  .objects button:nth-child(17) {grid-column-start: 2}
+}
+@media (max-width: 889px) {
+  .objects {grid-template-columns: repeat(6,minmax(0,1fr))}
+  .objects button:nth-child(17) {grid-column-start: auto}
+  .objects button:nth-child(19) {grid-column-start: 2}
+}
+@media (max-width: 662px) {
+  .objects {grid-template-columns: repeat(4,minmax(0,1fr))}
+  .objects button:nth-child(19) {grid-column-start: auto}
+  .objects button:nth-child(21) {grid-column-start: 2}
+  #grasp-stages {gap: 4px 2.3vw; font-size: clamp(12px,3.5vw,16px); margin-top: 12px}
+  #grasp-stages button {gap: 5px; padding-inline: 0}
+  #grasp-stages button::before {width: 8px; height: 8px; border-width: 1px}
+  #grasp-stages button[aria-pressed="true"]::before {box-shadow: inset 0 0 0 1px white}
+}
+@media (max-width: 402px) {
+  .objects {grid-template-columns: repeat(3,minmax(0,1fr))}
+  .objects button:nth-child(21) {grid-column-start: auto}
+  .objects button:nth-child(22) {grid-column-start: 2}
+}
+@media (max-width: 360px) {
+  #grasp-stages {display: grid; grid-template-columns: repeat(2, max-content); justify-content: space-around}
+  #grasp-stages button {justify-content: start}
+}
+/* The first photographic column starts 100 pixels into a 2880 px figure. */
+#fig-9 a {width: calc(100% * 2880 / 2780); margin-left: calc(-100% * 100 / 2780)}
+#fig-9 figcaption {font-size: clamp(11px, 1.07vw, 14px); letter-spacing: -.008em}
+.real-clips {display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 19px 14px; margin-top: 23px}
+.real-clips a {text-decoration: none; text-align: center; font-size: 15px; font-weight: 600}
+.frame {position: relative; display: block; margin-bottom: 6px}
+.frame.trim {overflow: hidden}
+.frame.trim img {transform-origin: top left; transform: scale(1.01)}
+.frame::before, .frame::after, .play-hand::after {content: ""}
+.frame::before, .frame::after, .play-hand, .play-hand::after {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: 1
+}
+.frame::before, .play-hand {width: 38px; height: 38px; border-radius: 50%; background: rgb(116 116 116 / .55)}
+.frame::after, .play-hand::after {margin-left: 1px; width: 0; height: 0; border-block: 6px solid transparent; border-left: 10px solid #fff}
+.play-hand.playing::after {margin: 0; width: 11px; height: 12px; box-sizing: border-box; border-block: none; border-inline: 3px solid #fff}
+.real-clips a:is(:hover,:focus-visible) .frame::before, .play-hand:is(:hover,:focus-visible) {background: rgb(98 98 98 / .72)}
+.play-hand.playing {opacity: .55}
+@media (hover: hover) and (pointer: fine) {
+  .play-hand.playing {opacity: 0}
+  .hand-media:hover .play-hand.playing {opacity: 1}
+}
+.play-hand.playing:focus-visible {opacity: 1}
+dialog {border: 0; width: fit-content; max-width: 96vw; padding: 14px 18px; color: var(--ink); max-height: 94dvh}
+dialog::backdrop {background: #000b}
+dialog img, dialog video {object-fit: contain; max-width: min(91vw,1680px); max-height: 79dvh; display: block; margin: auto}
+dialog img {width: min(91vw,1680px)}
+dialog video {width: min(88vw,89dvh); background: #111}
+dialog video[src*="/grasps/"] {width: min(91vw,104dvh); background: #fff}
+dialog video:is([src$="/real/spr.mp4"],[src$="/real/lbc.mp4"]) {
+  width: min(88vw,79dvh); aspect-ratio: 1; clip-path: inset(0 .65% .65% 0)
+}
+.toolbar {display: flex; align-items: center; gap: 20px; font-size: 14px; margin-bottom: 12px}
+.toolbar strong {margin-right: auto; max-width: 60ch; overflow: hidden; white-space: nowrap; text-overflow: ellipsis}
+.toolbar a {flex: none}
+.toolbar button {font-size: 26px; line-height: 1; padding: 0 4px}
+
+/* Method */
+.model-bar, .regions {display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 11px 21px}
+.model-bar {margin: 26px 0 0; gap: 13px 36px; font-size: 17px}
+.model-bar input {accent-color: #111; vertical-align: -1px}
+.regions button {display: inline-flex; align-items: center; gap: 7px; min-height: 32px}
+.regions button::before {content: ""; width: 13px; height: 13px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--color); background: var(--color)}
+[data-bit="1"] {--color: #2391f5}
+[data-bit="2"] {--color: #fac922}
+[data-bit="4"] {--color: #ef4f6c}
+.regions [aria-pressed="false"]::before {background: #fff; border-width: 2px; box-sizing: border-box}
+.regions button:disabled {opacity: .44; cursor: default}
+.scene {position: relative; height: clamp(340px, 43vw, 540px); margin-top: 15px}
+.scene canvas {position: absolute; inset: 0; width: 100%; height: 100%}
+.scene.collection {
+  height: auto; aspect-ratio: 2.08;
+  background: #fff;
+}
+@media (max-width: 800px) {.scene.collection {aspect-ratio: 1.36}}
+@media (max-width: 540px) {.scene.collection {aspect-ratio: .78}}
+#exhibits {position: absolute; inset: 0}
+#exhibits button {position: absolute; cursor: zoom-in; color: white}
+#exhibits button:focus-visible {outline: 1px solid #aaa; outline-offset: -1px}
+#exhibits button:is(:focus-visible,:hover)::after {
+  content: attr(aria-label); position: absolute; z-index: 2; bottom: -2px; left: 50%;
+  transform: translateX(-50%); text-align: center; background: #191b1ee6;
+  padding: 2px 7px; border-radius: 3px; font-size: clamp(11px, 1.1vw, 14px);
+  width: max-content; max-width: 106%; line-height: 1.3;
+}
+#all-objects {padding: 4px 0; color: #222}
+#all-objects:hover {text-decoration: underline; text-underline-offset: 4px}
+.collection #geometry {pointer-events: none; touch-action: auto}
+#geometry {cursor: grab; touch-action: none}
+#geometry:active {cursor: grabbing}
+#geometry.transparent {opacity: .45}
+#arrows {pointer-events: none}
+.model-actions {display: flex; gap: 4px; align-items: center}
+.model-actions button {width: 32px; height: 32px; display: grid; place-items: center; color: #444; border-radius: 50%}
+.model-actions button:hover {color: #000; background: #eee}
+.model-actions svg {width: 19px; height: 19px; fill: currentColor}
+#spin:not(.playing) .stop, #spin.playing .run {display: none}
+#correspondences {width: min(100%, 1030px); margin: 28px auto 12px}
+.no-webgl {width: min(100%, 680px)}
+#method-5 iframe {display: block; width: 100%; border: none; margin-top: 21px}
+#method-5 iframe:not([height]) {height: 420px}
+
+/* Results and citation */
+.legend {display: grid; gap: 10px; margin: 27px 0 19px}
+.legend > div {display: flex; justify-content: center; flex-wrap: wrap; gap: 10px 17px}
+.legend img {height: 19px; width: auto; max-width: 100%; object-fit: contain}
+.charts {display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 26px 42px; max-width: 970px; margin: auto}
+.charts figure {margin: 0 auto; width: 100%; max-width: 464px}
+.charts figure:nth-child(-n+2) {max-width: 398px}
+.charts figcaption {margin-top: 7px; text-align: center}
+table .short {display: none}
+.comparison {display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3%; margin-top: 25px; align-items: center}
+#fig-8 {margin: 0}
+table abbr {text-decoration: none}
+table {width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: clamp(14px, 1.12vw, 16px); color: #111; text-align: right; white-space: nowrap}
+td, th {padding: 9px clamp(4px, .6vw, 9px); border-bottom: 1px solid #dedede}
+th {font-weight: 600}
+th:first-child {text-align: left}
+thead th {border-block: 1.5px solid #222}
+tbody tr:last-child > * {border-color: #222}
+.bib-heading {display: flex; justify-content: space-between; align-items: center; font-size: 15px; color: #444; margin-bottom: 10px}
+#copy {text-decoration: underline; text-underline-offset: 4px; color: #111}
+pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; color: #171717}
+#contact address {display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; font-style: normal; font-weight: 700}
+#contact address a {display: block; font-size: 16px; font-weight: 400; color: #42454a; text-decoration-color: #c4c7cc; overflow-wrap: anywhere}
+#contact address a:hover {color: black; text-decoration-color: currentColor}
+@media (max-width: 990px) {
+  #contact address {grid-template-columns: repeat(2,minmax(0,1fr))}
+}
+@media (max-width: 495px) {
+  #contact address {grid-template-columns: 1fr}
+}
+@media (max-width: 890px) {
+  .model-bar {gap: 6px 12px}
+  .regions {order: 3; width: 100%}
+  .legend img {height: 16px}
+  .charts {gap: 22px 12px}
+  .comparison {grid-template-columns: minmax(0,1fr); gap: 25px}
+  table {font-size: 15px}
+  td, th {padding: 9px 6px}
+}
+@media (max-width: 682px) {
+  #method-5 iframe:not([height]) {height: 640px}
+  .charts {grid-template-columns: minmax(0,1fr)}
+  .legend {gap: 9px; margin-top: 24px}
+  pre {font-size: 12px; padding: 12px}
+  .regions {gap: 2px 12px; font-size: 13px}
+  .model-bar {font-size: 14px}
+  table {font-size: clamp(11px, 3.4vw, 15px); white-space: normal}
+  table .long {display: none}
+  table .short {display: inline}
+  td, th {padding: 8px 3px}
+  td span {display: block}
+  .plates {padding: 0; gap: 3px 8px}
+  #method .plates {display: grid; grid-template-columns: auto auto; justify-items: start}
+  #method .plates button:nth-child(even) {justify-self: end}
+}
+@media (max-width: 760px) {
+  body {font-size: 16px}
+  section {padding: 22px 0 10px}
+  h2 {font-size: 25px; margin-bottom: 15px}
+  h3 {font-size: 20px; margin-top: 30px}
+  .plates {gap: 3px 9px; font-size: 16px}
+  .switches {margin-top: 16px}
+  .objects {font-size: clamp(13px, 1.95vw, 15px)}
+  .hands {gap: 4px}
+  .hands figcaption {font-size: 16px}
+  .real-clips {gap: 12px; grid-template-columns: repeat(3,minmax(0,1fr))}
+  .real-clips a {font-size: 13px}
+  dialog {padding: 10px}
+  .toolbar {gap: 12px; font-size: 13px}
+  figcaption {font-size: 14px}
+}
+@media (max-width: 530px) {
+  #results .plates {font-size: clamp(12px, 3.3vw, 16px)}
+  .frame::before, .play-hand {width: 32px; height: 32px}
+  .objects button {font-size: clamp(12px, 3.05vw, 14px)}
+  .real-clips {grid-template-columns: repeat(2,1fr)}
+  .hands figcaption {font-size: clamp(11px, 3.15vw, 15px)}
+  #fig-9 figcaption {font-size: clamp(12px, 3.8vw, 14px)}
+  .toolbar strong {max-width: 42vw}
+}
+@media print {
+  #video, .resources, .skip, .switches, .real-clips, dialog {display: none}
+  figure {break-inside: avoid}
+  section {padding: 20px 0}
+}

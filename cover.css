@@ -1,0 +1,137 @@
+#cover {
+  --title-size: clamp(24px, 2.36vw, 36px);
+  text-align: center;
+  padding: 36px 3% 21px;
+  background: #f7f7f7;
+  border-bottom: 1px solid #e5e5e5;
+}
+#cover h1 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 0 auto;
+  color: #000;
+  font-size: var(--title-size);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -.018em;
+  text-wrap: balance;
+}
+#cover h1 img {width: 2.52em; height: auto; flex: none; margin-top: -.12em}
+#cover h1 > span {max-width: 28.6em}
+#cover .cof {font-weight: 800; letter-spacing: -.04em}
+#cover .cof span:nth-child(1) {color: #10b0ec}
+#cover .cof span:nth-child(2) {color: #f6c50b}
+#cover .cof span:nth-child(3) {color: #e24e5e}
+#cover .venue {
+  margin: 12px auto 18px;
+  color: #383838;
+  font-size: calc(var(--title-size) * .7);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+#cover .authors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-inline: auto;
+  gap: 3px 21px;
+  color: #000;
+  font-size: 17px;
+  line-height: 1.45;
+}
+#cover sup {font-size: .72em; line-height: 0}
+#cover .affiliation, #cover .correspondence {color: #000; margin: 7px auto 0; font-size: 15px; text-wrap: balance}
+#cover .affiliation + .affiliation {margin-top: 2px}
+#cover .correspondence {font-size: 14px; margin-top: 4px}
+@media (min-width: 851px) {
+  #cover .heading {position: relative; max-width: 1300px; margin-inline: auto}
+  #cover h1 {min-height: 2.63em; padding-right: clamp(104px, 40vw - 394px, 178px)}
+  #cover h1 img {position: absolute; right: 0; top: 0; height: min(100%, 15vw, 203px); width: auto; margin: 0}
+}
+@media (min-width: 1131px) {
+  #cover .affiliation, #cover .authors {max-width: calc(100% - min(29vw, 405px))}
+  #cover .affiliation {font-size: clamp(12.5px, 1.08vw, 15px)}
+  #cover .authors {font-size: clamp(15px, 1.33vw, 17px); column-gap: clamp(12px, 6vw - 56px, 21px)}
+}
+@media (min-width: 851px) and (max-width: 1130px) {
+  #cover .heading {padding-right: 16vw}
+  #cover .affiliation {font-size: clamp(12.5px, 1.32vw, 15px)}
+  #cover h1 {padding-right: 0}
+  #cover .authors {gap: 3px 12px; font-size: clamp(14px, 1.60vw, 16px)}
+}
+#cover .resources {display: flex; gap: 12px; justify-content: center; margin-top: 17px}
+#cover .resources > * {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 112px;
+  min-height: 39px;
+  padding: 7px 20px;
+  border: 1px solid transparent;
+  border-radius: 30px;
+  font: 500 16px/1.35 system-ui, sans-serif;
+}
+#cover .resources svg {width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round}
+#cover .resources a {color: #fff; background: #24262a; text-decoration: none}
+#cover .resources a:hover {background: #08090a}
+#cover .resources button:disabled {background: #f0f1f2; border-color: #e1e3e6; color: #858991; opacity: 1; cursor: not-allowed}
+#cover .resources small {font-size: .83em; font-weight: 400}
+
+#video {padding: 0 0 22px}
+.film {position: relative; width: 100%; margin: auto}
+#demo {display: block; background: #fff; width: 100%; height: auto; aspect-ratio: 16/9}
+.start {position: absolute; inset: 0; width: 100%; height: 100%}
+.start span {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: clamp(36px, 5vw, 66px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgb(116 116 116 / .55);
+  box-shadow: 0 0 0 2px #fffb, 0 2px 8px #0002;
+}
+.start i, .frame::after {width: 0; height: 0; border-block: 6px solid transparent; border-left: 10px solid #fff}
+.start i {margin-left: 7%; border-block-width: clamp(6px, .8vw, 11px); border-left-width: clamp(10px, 1.26vw, 18px)}
+.start:hover span, .start:focus-visible span {background: rgb(98 98 98 / .72)}
+.chapters {display: flex; justify-content: space-between; width: 100%; margin: 0 auto; gap: 8px}
+.chapters button {color: #282828; line-height: 1.4; padding-block: 6px; font-size: 17px}
+.chapters time {display: block; font-size: 13px; color: #606060; margin-bottom: 2px; font-variant-numeric: tabular-nums}
+.chapters button:hover, .chapters button[aria-current], .chapters button[aria-current] time {color: var(--accent); text-decoration: underline; text-underline-offset: 4px}
+@media (max-width: 850px) {
+  #cover {--title-size: clamp(22px, 2.95vw, 25px)}
+  #cover h1 {gap: 10px}
+  #cover .authors {font-size: 16px; gap: 3px 15px}
+  .chapters {display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px}
+  .chapters button {font-size: 13px}
+}
+@media (max-width: 759px) {
+  #cover .authors {display: grid; grid-template-columns: repeat(3, max-content); column-gap: 14px}
+}
+@media (max-width: 620px) {
+  #cover {--title-size: clamp(18px, 4.95vw, 25px); padding: 20px 4% 18px}
+  #cover h1 {line-height: 1.26; gap: 6px}
+  #cover h1 img {width: clamp(44px, 14vw, 72px)}
+  #cover .venue {margin: 9px auto 13px}
+  #cover .authors {font-size: 15px; max-width: 390px}
+  #cover .affiliation, #cover .correspondence {display: block}
+  #cover .correspondence {margin-top: 1px; font-size: 12px}
+  #cover .resources {margin-top: 10px}
+  .chapters time {font-size: 12px}
+  .chapters button {font-size: 12px; padding: 5px 0}
+}
+@media(max-width: 465px) {
+  #cover .authors {grid-template-columns: repeat(2, max-content); column-gap: 18px}
+  #cover .resources {gap: 8px}
+  #cover .resources > * {min-width: 0; padding-inline: 11px; gap: 5px; font-size: 14px}
+}
+@media(max-width: 365px) {
+  .chapters {grid-template-columns: repeat(2,1fr)}
+  #cover .authors {max-width: 270px}
+}
