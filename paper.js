@@ -394,17 +394,14 @@ for (const group of document.querySelectorAll('.switches')) {
 }
 
 const clips = [...document.querySelectorAll('.real-clips video')];
+const panels = ['workspace/hand.js','assets/objects.js?v=2'];
 function galleryAssets() {
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
   const phases = [...stages.querySelectorAll('button')].map(b => b.dataset.phase).reverse();
-  const real = clips.map(video=>video.getAttribute('src'));
-  // Leave the eager first grid and its inline cover out of the background queue.
-  const list = [];
-  // Interleave real clips with the default grid, before intermediate stages.
+  // Prepare both interactive panels before the remaining rotations.
+  const list = [...panels];
   for (const [i,id] of objects.entries()) {
     if (i || !eagerGrid) list.push(gridPath(id,'final'));
-    if (real[i]) list.push(real[i]);
-    if (i === 2) list.push('assets/objects.js?v=2','workspace/hand.js');
   }
   for (const phase of phases.slice(1)) {
     for (const id of objects) list.push(gridPath(id,phase));
@@ -436,7 +433,7 @@ async function warmGallery() {
   if (!inventory) return;
   const workspaceFrame = document.getElementById('finger-workspace');
   const images = [...document.querySelectorAll('img[loading="lazy"]')].filter(img => !img.complete);
-  // Leave offscreen figures lazy until the first videos have started arriving.
+  // Leave offscreen figures lazy while the interactive panels start loading.
   function warmFigure() {
     const image = images.shift();
     if (image) {
@@ -481,12 +478,12 @@ async function warmGallery() {
   function pump(urgent) {
     if (paused || !navigator.onLine) return;
     // Leave capacity for media the visitor is actually watching.
-    const busy = trialsVisible || buffering();
+    const busy = buffering();
     const limit = urgent ? Math.min(running + 1, parallel + 1) : busy ? 1 : demo.paused ? parallel : Math.min(2,parallel);
     while (queue.length && running < limit) {
       const path = queue.shift();
       running++;
-      request(path,path===urgent).then(saved => {
+      request(path,path===urgent || panels.includes(path)).then(saved => {
         running--;
         if (saved) {
           progress.value++;
@@ -529,17 +526,9 @@ if (location.protocol !== 'file:' && window.isSecureContext && 'serviceWorker' i
 }
 
 // Each real-world trial keeps its own timeline and the visitor's pause choice.
-// Start the group together in view, and release decoding work off screen.
+// Keep the poster and leave the source unset until the visitor selects this clip.
 const trials = document.querySelector('.real-clips');
-// Move the trials to the front shortly before they come into view.
-const nearTrials = new IntersectionObserver(([entry]) => {
-  if (entry.isIntersecting && prioritize) {
-    prioritize(clips.map(v=>v.getAttribute('src')));
-    nearTrials.disconnect();
-  }
-}, {rootMargin:'800px'});
-nearTrials.observe(trials);
-const stopped = new Set(motion.matches || restricted ? clips : []);
+const stopped = new Set(clips);
 let trialsVisible = false;
 function playTrial(video) {
   video.play().catch(error => {
@@ -564,11 +553,11 @@ for (const video of clips) {
   video.controls = false;
   video.muted = true;
   button.hidden = false;
-  onIntent(button, () => video.getAttribute('src'));
   button.onclick = () => {
     if (video.paused) {
       stopped.delete(video);
-      if (video.error) video.load();
+      if (!video.hasAttribute('src')) video.src = video.dataset.src;
+      else if (video.error) video.load();
       playTrial(video);
     } else {
       stopped.add(video);
