@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>COF-Grasp Project Page · Shanghai Jiao Tong University</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="paper.css?v=6">
+  <link rel="stylesheet" href="paper.css?v=7">
   <link rel="stylesheet" href="cover.css">
   <link rel="preload" as="image" fetchpriority="high" href="assets/demo-title.jpg">
   <link rel="preload" as="image" data-atlas="final" href="assets/previews-final.webp">
@@ -16,7 +16,7 @@
   <link rel="preload" as="image" data-atlas="stage1" href="assets/previews-stage1.webp">
   <link rel="preload" as="image" data-atlas="init" href="assets/previews-init.webp">
   <script defer src="assets/grasp-views.js"></script>
-  <script defer src="paper.js?v=6"></script>
+  <script defer src="paper.js?v=7"></script>
   <script defer src="objects.js?v=2" data-src="assets/objects.js"></script>
 </head>
 <body id="top">
@@ -73,7 +73,7 @@
       <div id="method-2" class="plate">
         
         <figure id="fig-2">
-        <a data-image href="assets/figures/pipeline.png"><img loading="lazy" src="assets/figures/pipeline.png" width="2880" height="1129" alt="COF-Grasp pipeline from region and direction descriptors to validated grasp candidates."></a>
+        <img loading="lazy" src="assets/figures/pipeline.png" width="2880" height="1129" alt="COF-Grasp pipeline from region and direction descriptors to validated grasp candidates.">
         <figcaption>Pipeline of COF-Grasp. Given objects’ <math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false" form="prefix">{</mo><mi>C</mi><mo>,</mo><mi>O</mi><mo>,</mo><mi>F</mi><mo stretchy="false" form="postfix">}</mo></mrow><annotation encoding="application/x-tex">\{C,O,F\}</annotation></semantics></math> semantics and hands’ kinematic models, COF-Grasp converts semantic information through enclosing formation, operational compatibility and functional preservation correspondences into functional grasp arrangements. These arrangements initialize operation-aware grasp candidates and guide coarse-to-fine residual optimization. The optimized candidates are further processed by simulation refinement and validation to obtain operation-ready functional grasps.</figcaption>
       </figure>
       </div>
@@ -104,12 +104,12 @@
           </div>
         </div>
         <figure class="no-webgl" hidden>
-          <a data-image href="assets/figures/representation.png"><img loading="lazy" src="assets/figures/representation.png" width="2000" height="1390" alt="Contact, operation and function-sensitive regions on the scanner"></a>
+          <img loading="lazy" src="assets/figures/representation.png" width="2000" height="1390" alt="Contact, operation and function-sensitive regions on the scanner">
         </figure>
       </div>
       <div id="method-4" class="plate" hidden>
         <figure id="correspondences">
-          <a data-image href="assets/figures/s2k.png"><img loading="lazy" src="assets/figures/s2k.png" width="2000" height="653" alt="Geometric constraints for enclosing formation, operational compatibility and functional preservation."></a>
+          <img loading="lazy" src="assets/figures/s2k.png" width="2000" height="653" alt="Geometric constraints for enclosing formation, operational compatibility and functional preservation.">
         </figure>
       </div>
       <div id="method-5" class="plate" hidden>
@@ -152,28 +152,28 @@
       <div class="hands">
         <figure>
           <div class="hand-media">
-            <button type="button" data-hand="linkerhand" aria-label="Enlarge LinkerHand L20 view">
+            <button type="button" data-hand="linkerhand" aria-label="Play LinkerHand L20 rotation">
               <canvas width="640" height="480" aria-hidden="true"></canvas>
+              <span class="play-hand" aria-hidden="true"></span>
             </button>
-            <button class="play-hand" type="button" aria-label="Play LinkerHand L20 rotation"></button>
           </div>
           <figcaption>LinkerHand L20</figcaption>
         </figure>
         <figure>
           <div class="hand-media">
-            <button type="button" data-hand="shadowhand" aria-label="Enlarge ShadowHand view">
+            <button type="button" data-hand="shadowhand" aria-label="Play ShadowHand rotation">
               <canvas width="640" height="480" aria-hidden="true"></canvas>
+              <span class="play-hand" aria-hidden="true"></span>
             </button>
-            <button class="play-hand" type="button" aria-label="Play ShadowHand rotation"></button>
           </div>
           <figcaption>ShadowHand</figcaption>
         </figure>
         <figure>
           <div class="hand-media">
-            <button type="button" data-hand="allegrohand" aria-label="Enlarge Allegro Hand view">
+            <button type="button" data-hand="allegrohand" aria-label="Play Allegro Hand rotation">
               <canvas width="640" height="480" aria-hidden="true"></canvas>
+              <span class="play-hand" aria-hidden="true"></span>
             </button>
-            <button class="play-hand" type="button" aria-label="Play Allegro Hand rotation"></button>
           </div>
           <figcaption>Allegro Hand</figcaption>
         </figure>
@@ -195,7 +195,7 @@
       <div id="results-6" class="plate">
         <p>We evaluate COF-Grasp in terms of hold stability, functional preservation, operation reachability, and operation compatibility. These criteria assess grasp stability under gravity, preservation of functional space, operational-finger access, and directional manipulability.</p>
         <figure id="fig-6">
-        <a data-image href="assets/figures/qualitative.png"><img loading="lazy" src="assets/figures/qualitative.png" width="2880" height="1179" alt="LinkerHand L20, ShadowHand and Allegro Hand grasping the same ten objects."></a>
+        <img loading="lazy" src="assets/figures/qualitative.png" width="2880" height="1179" alt="LinkerHand L20, ShadowHand and Allegro Hand grasping the same ten objects.">
         <figcaption>Qualitative candidates generated by COF-Grasp across object categories and hand embodiments.</figcaption>
       </figure>
       </div>
@@ -217,19 +217,19 @@
         </div>
         <div class="charts">
           <figure>
-            <a data-image href="assets/ablation/a.png"><img loading="lazy" src="assets/ablation/a.png" width="1400" height="1136" alt="Object-level validation metrics on the 11 operation objects"></a>
+            <img loading="lazy" src="assets/ablation/a.png" width="1400" height="1136" alt="Object-level validation metrics on the 11 operation objects">
             <figcaption>Object-level validation metrics on the 11 operation objects</figcaption>
           </figure>
           <figure>
-            <a data-image href="assets/ablation/b.png"><img loading="lazy" src="assets/ablation/b.png" width="1400" height="1136" alt="Hold and Preservation rates on all 22 objects"></a>
+            <img loading="lazy" src="assets/ablation/b.png" width="1400" height="1136" alt="Hold and Preservation rates on all 22 objects">
             <figcaption>Hold and Preservation rates on all 22 objects</figcaption>
           </figure>
           <figure>
-            <a data-image href="assets/ablation/c.png"><img loading="lazy" src="assets/ablation/c.png" width="1632" height="1040" alt="Functional Readiness on operation objects across embodiments"></a>
+            <img loading="lazy" src="assets/ablation/c.png" width="1632" height="1040" alt="Functional Readiness on operation objects across embodiments">
             <figcaption>Functional Readiness on operation objects across embodiments</figcaption>
           </figure>
           <figure>
-            <a data-image href="assets/ablation/d.png"><img loading="lazy" src="assets/ablation/d.png" width="1632" height="1040" alt="Hold and Functional Preservation on non-operation objects"></a>
+            <img loading="lazy" src="assets/ablation/d.png" width="1632" height="1040" alt="Hold and Functional Preservation on non-operation objects">
             <figcaption>Hold and Functional Preservation on non-operation objects</figcaption>
           </figure>
         </div>
@@ -251,7 +251,7 @@
             </tbody>
           </table>
           <figure id="fig-8">
-          <a data-image href="assets/figures/baseline.png"><img loading="lazy" src="assets/figures/baseline.png" width="2000" height="989" alt="ShadowHand drill grasps from three methods, the FEG heatmap and COF-Grasp regions."></a>
+          <img loading="lazy" src="assets/figures/baseline.png" width="2000" height="989" alt="ShadowHand drill grasps from three methods, the FEG heatmap and COF-Grasp regions.">
           </figure>
         </div>
       </div>
@@ -262,51 +262,81 @@
       <p>Real-world experiments are conducted on a JAKA K1 robotic arm equipped with a LinkerHand L20 dexterous hand. The evaluation covers 10 representative objects, including trigger-operated tools, thumb-operated devices, handled tools, and containers.</p>
       <p>A trial is counted as successful only if the object is lifted and remains stable without visible sliding, dropping, or uncontrolled pose change. For objects with an operation region, the predefined local operation must also be executed after lifting; for objects without operation semantics, the object must remain stably held for 5 s. The real-world experiments are conducted on 10 objects with 10 repeated trials per object, yielding a 77% success rate over 100 trials.</p>
       <figure id="fig-9">
-        <a data-image href="assets/figures/real-rr.png"><img loading="lazy" src="assets/figures/real-rr.png" width="2880" height="958" alt="Physical trials on ten objects with per-object outcomes and failure modes."></a>
+        <img loading="lazy" src="assets/figures/real-rr.png" width="2880" height="958" alt="Physical trials on ten objects with per-object outcomes and failure modes.">
         <figcaption>Real-world execution on JAKA K1 arm with LinkerHand L20 dexterous hand. The stacked bars summarize the results of per-object trials, including success executions and failure modes.</figcaption>
       </figure>
       <h3>Experimental Videos</h3>
       <div class="real-clips">
-        <a href="assets/30fps/real/twl.mp4" data-movie data-caption="Trowel" aria-label="Play trowel clip">
-          <span class="frame"><img loading="lazy" src="assets/real/twl.jpg" alt="" width="464" height="464"></span>
+        <div class="real-clip">
+          <div class="frame">
+            <video data-movie width="640" height="640" controls muted loop playsinline preload="none" src="assets/30fps/real/twl.mp4" poster="assets/real/twl.jpg" aria-label="Trowel"></video>
+            <button type="button" hidden aria-label="Play Trowel"></button>
+          </div>
           Trowel
-        </a>
-        <a href="assets/30fps/real/ms.mp4" data-movie data-caption="Mouse" aria-label="Play mouse clip">
-          <span class="frame"><img loading="lazy" src="assets/real/ms.jpg" alt="" width="464" height="464"></span>
+        </div>
+        <div class="real-clip">
+          <div class="frame">
+            <video data-movie width="640" height="640" controls muted loop playsinline preload="none" src="assets/30fps/real/ms.mp4" poster="assets/real/ms.jpg" aria-label="Mouse"></video>
+            <button type="button" hidden aria-label="Play Mouse"></button>
+          </div>
           Mouse
-        </a>
-        <a href="assets/30fps/real/scg.mp4" data-movie data-caption="Scanner" aria-label="Play scanner clip">
-          <span class="frame"><img loading="lazy" src="assets/real/scg.jpg" alt="" width="464" height="464"></span>
+        </div>
+        <div class="real-clip">
+          <div class="frame">
+            <video data-movie width="640" height="640" controls muted loop playsinline preload="none" src="assets/30fps/real/scg.mp4" poster="assets/real/scg.jpg" aria-label="Scanner"></video>
+            <button type="button" hidden aria-label="Play Scanner"></button>
+          </div>
           Scanner
-        </a>
-        <a href="assets/30fps/real/wtc.mp4" data-movie data-caption="Spray bottle" aria-label="Play spray bottle clip">
-          <span class="frame"><img loading="lazy" src="assets/real/wtc.jpg" alt="" width="464" height="464"></span>
+        </div>
+        <div class="real-clip">
+          <div class="frame">
+            <video data-movie width="640" height="640" controls muted loop playsinline preload="none" src="assets/30fps/real/wtc.mp4" poster="assets/real/wtc.jpg" aria-label="Spray bottle"></video>
+            <button type="button" hidden aria-label="Play Spray bottle"></button>
+          </div>
           Spray bottle
-        </a>
-        <a href="assets/30fps/real/drl.mp4" data-movie data-caption="Drill" aria-label="Play drill clip">
-          <span class="frame"><img loading="lazy" src="assets/real/drl.jpg" alt="" width="464" height="464"></span>
+        </div>
+        <div class="real-clip">
+          <div class="frame">
+            <video data-movie width="640" height="640" controls muted loop playsinline preload="none" src="assets/30fps/real/drl.mp4" poster="assets/real/drl.jpg" aria-label="Drill"></video>
+            <button type="button" hidden aria-label="Play Drill"></button>
+          </div>
           Drill
-        </a>
-        <a href="assets/30fps/real/fl.mp4" data-movie data-caption="Flashlight" aria-label="Play flashlight clip">
-          <span class="frame"><img loading="lazy" src="assets/real/fl.jpg" alt="" width="464" height="464"></span>
+        </div>
+        <div class="real-clip">
+          <div class="frame">
+            <video data-movie width="640" height="640" controls muted loop playsinline preload="none" src="assets/30fps/real/fl.mp4" poster="assets/real/fl.jpg" aria-label="Flashlight"></video>
+            <button type="button" hidden aria-label="Play Flashlight"></button>
+          </div>
           Flashlight
-        </a>
-        <a href="assets/30fps/real/rm.mp4" data-movie data-caption="Remote" aria-label="Play remote clip">
-          <span class="frame"><img loading="lazy" src="assets/real/rm.jpg" alt="" width="464" height="464"></span>
+        </div>
+        <div class="real-clip">
+          <div class="frame">
+            <video data-movie width="640" height="640" controls muted loop playsinline preload="none" src="assets/30fps/real/rm.mp4" poster="assets/real/rm.jpg" aria-label="Remote"></video>
+            <button type="button" hidden aria-label="Play Remote"></button>
+          </div>
           Remote
-        </a>
-        <a href="assets/30fps/real/spr.mp4" data-movie data-caption="Pump bottle" aria-label="Play pump bottle clip">
-          <span class="frame trim"><img loading="lazy" src="assets/real/spr.jpg" alt="" width="464" height="464"></span>
+        </div>
+        <div class="real-clip">
+          <div class="frame trim">
+            <video data-movie width="640" height="640" controls muted loop playsinline preload="none" src="assets/30fps/real/spr.mp4" poster="assets/real/spr.jpg" aria-label="Pump bottle"></video>
+            <button type="button" hidden aria-label="Play Pump bottle"></button>
+          </div>
           Pump bottle
-        </a>
-        <a href="assets/30fps/real/lbc.mp4" data-movie data-caption="Lubricant" aria-label="Play lubricant clip">
-          <span class="frame trim"><img loading="lazy" src="assets/real/lbc.jpg" alt="" width="464" height="464"></span>
+        </div>
+        <div class="real-clip">
+          <div class="frame trim">
+            <video data-movie width="640" height="640" controls muted loop playsinline preload="none" src="assets/30fps/real/lbc.mp4" poster="assets/real/lbc.jpg" aria-label="Lubricant"></video>
+            <button type="button" hidden aria-label="Play Lubricant"></button>
+          </div>
           Lubricant
-        </a>
-        <a href="assets/30fps/real/cps.mp4" data-movie data-caption="Canister" aria-label="Play canister clip">
-          <span class="frame"><img loading="lazy" src="assets/real/cps.jpg" alt="" width="464" height="464"></span>
+        </div>
+        <div class="real-clip">
+          <div class="frame">
+            <video data-movie width="640" height="640" controls muted loop playsinline preload="none" src="assets/30fps/real/cps.mp4" poster="assets/real/cps.jpg" aria-label="Canister"></video>
+            <button type="button" hidden aria-label="Play Canister"></button>
+          </div>
           Canister
-        </a>
+        </div>
       </div>
     </section>
     <section id="citation">
@@ -335,22 +365,5 @@
       </address>
     </section>
   </main>
-  <dialog id="viewer" aria-labelledby="media-title">
-    <div class="toolbar">
-      <strong id="media-title"></strong>
-      <a target="_blank" rel="noopener">Open file ↗</a>
-      <button type="button" aria-label="Close" autofocus>×</button>
-    </div>
-    <img alt="" hidden>
-    <video playsinline controls hidden></video>
-    <div id="detail" hidden>
-      <canvas width="640" height="480" aria-labelledby="media-title"></canvas>
-      <div>
-        <button type="button" class="play-detail">Pause</button>
-        <input type="range" aria-label="Rotation time in seconds" min="0" max="6" step="any" value="0">
-        <button type="button" class="full-detail">Full screen</button>
-      </div>
-    </div>
-  </dialog>
 </body>
 </html>

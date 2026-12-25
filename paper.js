@@ -44,9 +44,6 @@ for (const group of document.querySelectorAll('.plates')) {
   }
 }
 const uprightSlots = new Set(["O13/allegrohand/03","O13/linkerhand/02","O13/shadowhand/02","O14/allegrohand/03","O14/linkerhand/03","O14/shadowhand/03","O18/allegrohand/01","O18/linkerhand/01","O18/linkerhand/03","O18/shadowhand/02","O19/allegrohand/01","O19/allegrohand/03","O19/linkerhand/03","O19/shadowhand/01","O19/shadowhand/02","O21/allegrohand/02","O21/linkerhand/02","O21/shadowhand/03"]);
-const viewer = document.querySelector('#viewer');
-const enlarged = viewer.querySelector('img');
-const player = viewer.querySelector('video');
 const hands = document.querySelector('.hands');
 const stages = document.querySelector('#grasp-stages');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -98,22 +95,16 @@ for (const [col,column] of hands.querySelectorAll('figure').entries()) {
     const ctx = canvas.getContext('2d', {alpha:false});
     const tile = {row,col,cell,button,toggle,canvas,ctx,name:caption.textContent,time:0};
     tiles.push(tile);
-    toggle.onclick = () => {
+    button.onclick = () => {
       if (grid?.error) releaseGrid();
       else tile.paused = !tile.paused;
       updateRotation();
     };
-    button.onclick = () => openViewer(gridURL,tile.title,true,'',tile);
   }
 }
 
 function gridPath(series,phase) {
   return 'assets/grid30/'+series+'-'+phase+'.mp4';
-}
-function clipPath(series,hand,slot,phase) {
-  const upright = uprightSlots.has([series,hand,slot].join('/'));
-  const finish = upright ? 'upright' : hand==='allegrohand' ? 'iris' : 'edge01';
-  return ['assets',finish,'grasps',series,hand,slot,phase+'.mp4'].join('/');
 }
 function previewPath(series,phase) {
   return 'assets/grid/'+series+'-'+phase+'.webp';
@@ -184,13 +175,13 @@ function loadGrid() {
   video.requestVideoFrameCallback(draw);
 }
 function updateRotation() {
-  for (const {toggle,paused,title} of tiles) {
+  for (const {button,toggle,paused,title} of tiles) {
     toggle.classList.toggle('playing', !paused && !grid?.error);
     toggle.classList.toggle('retry', !!grid?.error);
-    toggle.title = grid?.error ? 'Video unavailable. Retry playback' : '';
-    toggle.setAttribute('aria-label',(grid?.error?'Retry ':paused?'Play ':'Pause ')+title);
+    button.title = grid?.error ? 'Video unavailable. Retry playback' : '';
+    button.setAttribute('aria-label',(grid?.error?'Retry ':paused?'Play ':'Pause ')+title);
   }
-  const active = inView && !document.hidden && !viewer.open;
+  const active = inView && !document.hidden;
   const play = tiles.some(tile=>!tile.paused);
   hands.setAttribute('aria-busy',String(active && play && !grid?.error && (!grid || restoring)));
   if (!active || (!play && !tiles.some(t=>t.time))) return grid?.pause();
@@ -237,9 +228,7 @@ function showGrasps() {
     button.dataset.slot = slot;
     const upright = uprightSlots.has([series,hand,slot].join('/'));
     tile.title = [name,choice.textContent,step.textContent,'row '+(row+1)].join(' · ');
-    button.setAttribute('aria-label','Enlarge '+tile.title);
     cell.style.setProperty('--slide',(upright ? -1 : 1)*crop.slide[hand][row]+'%');
-    tile.original = clipPath(series,hand,slot,phase);
   }
   showAtlas();
   if (inView) loadPreview();
@@ -307,10 +296,11 @@ for (const group of document.querySelectorAll('.switches')) {
   });
 }
 
+const clips = [...document.querySelectorAll('.real-clips video')];
 function galleryAssets() {
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
   const phases = [...stages.querySelectorAll('button')].map(b => b.dataset.phase).reverse();
-  const real = [...document.querySelectorAll('[data-movie]')].map(a=>a.getAttribute('href'));
+  const real = clips.map(video=>video.getAttribute('src'));
   const list = [gridPath(objects[0],'final'),demo.getAttribute('src'),
     'assets/objects.js','workspace/hand.js'];
   // Interleave real clips with the default grid, before intermediate stages.
@@ -414,96 +404,48 @@ if (!restricted) {
   }
 }
 
-// The viewer reads the same cached 30 fps movie. Its timeline is independent
-// so seeking a close-up never changes any paused angle in the grid.
-const detail = viewer.querySelector('#detail');
-const closeup = detail.querySelector('canvas').getContext('2d',{alpha:false});
-const seek = detail.querySelector('input');
-const playDetail = detail.querySelector('.play-detail');
-const fullDetail = detail.querySelector('.full-detail');
-let focusTile, frameRequest;
-function drawDetail() {
-  if (!focusTile || player.readyState<2) return;
-  const {width:w,height:h} = closeup.canvas;
-  closeup.drawImage(player,focusTile.col*w,focusTile.row*h,w,h,0,0,w,h);
-  seek.value = player.currentTime;
+// Each real-world trial keeps its own timeline and the visitor's pause choice.
+// Start the group together in view, and release decoding work off screen.
+const trials = document.querySelector('.real-clips');
+const stopped = new Set(motion.matches || restricted ? clips : []);
+let trialsVisible = false;
+function playTrial(video) {
+  video.play().catch(error => {
+    if (error.name !== 'AbortError') stopped.add(video);
+  });
 }
-function nextFrame() {
-  if (!focusTile) return;
-  drawDetail();
-  frameRequest = player.requestVideoFrameCallback(nextFrame);
-}
-function toggleDetail() {
-  if (player.paused) player.play().catch(()=>playDetail.focus());
-  else player.pause();
-}
-playDetail.onclick = closeup.canvas.onclick = toggleDetail;
-player.onplay = player.onpause = () => {
-  playDetail.textContent = player.paused ? 'Play' : 'Pause';
-};
-player.onloadeddata = player.onseeked = drawDetail;
-seek.oninput = () => { player.currentTime = Number(seek.value); };
-fullDetail.hidden = !document.fullscreenEnabled;
-fullDetail.onclick = () => document.fullscreenElement ? document.exitFullscreen() : detail.requestFullscreen();
-detail.onfullscreenchange = () => {
-  fullDetail.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
-};
-viewer.addEventListener('close', () => {
-  if (!focusTile) return;
-  player.cancelVideoFrameCallback(frameRequest);
-  focusTile = null;
-  detail.hidden = true;
-});
-
-function openViewer(url, title, isMovie, poster = '', tile = null) {
-  viewer.querySelector('strong').textContent = title;
-  const link = viewer.querySelector('a');
-  link.href = tile ? tile.original : url;
-  link.textContent = tile ? 'Original (12 fps) ↗' : 'Open file ↗';
-  player.hidden = !isMovie || !!tile;
-  enlarged.hidden = isMovie;
-  detail.hidden = !tile;
-  focusTile = tile;
-  if (isMovie) {
-    if (poster) player.poster = poster;
-    else player.removeAttribute('poster');
-    player.loop = !!tile;
-    player.muted = !!tile;
-    player.src = url;
-    if (tile) {
-      closeup.drawImage(tile.canvas,0,0);
-      seek.value = player.currentTime = tile.time;
-      frameRequest = player.requestVideoFrameCallback(nextFrame);
-    }
-  } else {
-    enlarged.src = url;
-    enlarged.alt = title;
+function syncTrials() {
+  for (const video of clips) {
+    if (trialsVisible && !document.hidden && !stopped.has(video)) playTrial(video);
+    else video.pause();
   }
-  demo.pause();
-  viewer.showModal();
-  updateRotation();
-  if (isMovie) player.play().catch(() => (tile ? playDetail : player).focus());
 }
-for (const link of document.querySelectorAll('[data-image], [data-movie]')) {
-  if (link.hasAttribute('data-movie')) onIntent(link, () => link.getAttribute('href'));
-  link.onclick = event => {
-    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    const title = link.dataset.caption || link.querySelector('img').alt;
-    openViewer(link.href, title, link.hasAttribute('data-movie'), link.querySelector('img').src);
+for (const video of clips) {
+  const button = video.nextElementSibling;
+  video.controls = false;
+  video.muted = true;
+  button.hidden = false;
+  onIntent(button, () => video.getAttribute('src'));
+  button.onclick = () => {
+    if (video.paused) {
+      stopped.delete(video);
+      if (video.error) video.load();
+      playTrial(video);
+    } else {
+      stopped.add(video);
+      video.pause();
+    }
+  };
+  video.onplay = video.onpause = () => {
+    button.classList.toggle('playing',!video.paused);
+    button.setAttribute('aria-label',(video.paused?'Play ':'Pause ')+video.getAttribute('aria-label'));
   };
 }
-
-viewer.querySelector('button').onclick = () => viewer.close();
-viewer.onclick = event => { if (event.target === viewer) viewer.close(); };
-viewer.addEventListener('close', () => {
-  if (player.hasAttribute('src')) {
-    player.pause();
-    player.removeAttribute('src');
-    player.load();
-  }
-  updateRotation();
-});
+new IntersectionObserver(entries => {
+  trialsVisible = entries[entries.length-1].isIntersecting;
+  syncTrials();
+}).observe(trials);
+document.addEventListener('visibilitychange',syncTrials);
 
 const workspace = document.getElementById('finger-workspace');
 window.addEventListener('message', event => {
