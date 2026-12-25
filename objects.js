@@ -1,7 +1,9 @@
 // Native WebGL views of the frozen surface triangles. Region bits can overlap.
 const objectData = document.currentScript.dataset.src;
 const objectTab = document.querySelector('[aria-controls="method-3"]');
-objectTab.addEventListener('click', function loadModels() {
+function loadModels() {
+  objectTab.removeEventListener('click',loadModels);
+  document.removeEventListener('objects-ready',loadModels);
   const element = document.querySelector('#method-3 .model');
   const data = document.createElement('script');
   element.setAttribute('aria-busy','true');
@@ -16,7 +18,9 @@ objectTab.addEventListener('click', function loadModels() {
   };
   data.src = objectData;
   document.head.append(data);
-}, {once:true});
+}
+objectTab.addEventListener('click',loadModels);
+document.addEventListener('objects-ready',loadModels);
 
 function setupModels() {
   const panel = document.querySelector('#method-3');
@@ -337,6 +341,7 @@ function setupModels() {
         const {x,y,scale,pitch}=m.view;
         render(m,layoutMatrix(m,poses[m.id][0]+collectionYaw,pitch),x,y,scale);
       }
+      if(resized) scene.querySelector('.still')?.remove();
       return;
     }
     ctx.clearRect(0,0,w,h);

@@ -6,10 +6,10 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Finger flexion and remaining workspace</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="workspace.css">
+  <link rel="stylesheet" href="workspace.css?v=2">
   <script defer src="hand.js"></script>
   <script defer src="reference.js"></script>
-  <script defer src="workspace.js"></script>
+  <script defer src="workspace.js?v=2"></script>
 </head>
 <body>
   <main>
@@ -23,12 +23,8 @@
         <figcaption>Index finger</figcaption>
       </figure>
       <figure>
-        <canvas id="reference" role="img" aria-label="Remaining three-link fingertip workspace. The reference diameter joins the MCP pitch axis to the fingertip at the MCP flexion limit, with the other two angles held fixed."></canvas>
-        <figcaption>Remaining workspace</figcaption>
-      </figure>
-      <figure>
-        <canvas id="heatmap" role="img" aria-label="Peak planar manipulability in each sampled cell"></canvas>
-        <figcaption>Planar manipulability</figcaption>
+        <canvas id="heatmap" role="img" aria-label="Remaining workspace colored by peak planar manipulability. The reference circle spans the MCP axis and the fingertip at maximum MCP flexion."></canvas>
+        <figcaption>Workspace and planar manipulability</figcaption>
       </figure>
     </div>
     <output id="readout" for="flexion"><span><i>C</i> = <span id="center"></span> mm</span><span><i>r</i> = <span id="radius"></span> mm</span></output>

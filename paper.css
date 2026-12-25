@@ -51,8 +51,7 @@ figure img, figure video {display: block; width: 100%; height: auto}
 .hands [data-hand] {position: relative; display: block; width: 100%; height: calc(var(--cell-width) / var(--ratio)); cursor: pointer; overflow: hidden}
 .hands canvas {position: absolute; width: var(--cell-width); aspect-ratio: 4/3; top: 50%; left: 50%; translate: -50% 0; pointer-events: none; transform: translateY(calc(-50% + var(--slide))) scale(var(--zoom))}
 .hands:not(.has-preview) canvas:not(.decoded) {opacity: 0}
-.hands:not(.has-preview) figure:nth-child(2) .hand-media:first-child [data-hand]:not(:has(.decoded))::after,
-.model[aria-busy="true"]::after {
+.hands:not(.has-preview) figure:nth-child(2) .hand-media:first-child [data-hand]:not(:has(.decoded))::after {
   content: ""; position: absolute; inset: 0; margin: auto; width: 20px; height: 20px;
   border: 2px solid #e2e5e9; border-top-color: #888f97; border-radius: 50%;
   animation: waiting .8s linear infinite;
@@ -105,10 +104,9 @@ figure img, figure video {display: block; width: 100%; height: auto}
 @media print {
   #gallery-cache:not([hidden]) {display:none}
 }
-.model[aria-busy="true"] {position: relative}
 @keyframes waiting {to {transform: rotate(1turn)}}
 @media (prefers-reduced-motion: reduce) {
-  .hands:not(.has-preview) [data-hand]::after, .model[aria-busy="true"]::after {animation: none}
+  .hands:not(.has-preview) [data-hand]::after {animation: none}
 }
 .hands .play-hand.retry::after {content: '↻'; margin: 0; width: auto; height: auto; color: white; font-size: 21px; border: none}
 @media (max-width: 530px) and (hover: none) and (pointer: coarse) {
@@ -195,7 +193,7 @@ figure img, figure video {display: block; width: 100%; height: auto}
   #grasp-stages button {justify-content: start}
 }
 /* The first photographic column starts 100 pixels into a 2880 px figure. */
-#fig-9 img {width: calc(100% * 2880 / 2780); margin-left: calc(-100% * 100 / 2780)}
+#fig-9 .progressive {width: calc(100% * 2880 / 2780); margin-left: calc(-100% * 100 / 2780)}
 #fig-9 figcaption {font-size: clamp(11px, 1.07vw, 14px); letter-spacing: -.008em}
 .real-clips {display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 19px 14px; margin-top: 23px}
 .real-clip {min-width: 0; text-align: center; font-size: 15px; font-weight: 600}
@@ -262,8 +260,7 @@ figure img, figure video {display: block; width: 100%; height: auto}
 #spin:not(.playing) .stop, #spin.playing .run {display: none}
 #correspondences {width: min(100%, 1030px); margin: 28px auto 12px}
 .no-webgl {width: min(100%, 680px)}
-#method-5 iframe {display: block; width: 100%; border: none; margin-top: 21px}
-#method-5 iframe:not([height]) {height: 420px}
+#method-5 iframe {display: block; width: 100%; border: none}
 
 /* Results and citation */
 .legend {display: grid; gap: 10px; margin: 27px 0 19px}
@@ -347,3 +344,19 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
   figure {break-inside: avoid}
   section {padding: 20px 0}
 }
+
+/* Lightweight first views share the exact bounds of the live media. */
+.progressive {display:block; position:relative}
+.still {
+  display:block; position:absolute; inset:0; width:100%; height:100%;
+  background:#fff; pointer-events:none; object-fit:fill
+}
+.still img {display:block; width:100%; height:100%}
+#method-5 {position:relative; margin-top:21px}
+#method-5 iframe {margin-top:0}
+#method-5 iframe:not([height]) {height:calc(121px + clamp(300px,35.88vw,420px)); opacity:0}
+#method-5 iframe[height] + .still {display:none}
+#method-5 .still img {object-fit:contain}
+@media(max-width:870px) {#method-5 iframe:not([height]) {height:424px}}
+@media(max-width:669px) {#method-5 iframe:not([height]) {height:calc(380px + clamp(280px,80vw,351px))}}
+.frame.trim .still {transform-origin:top left; transform:scale(1.01)}

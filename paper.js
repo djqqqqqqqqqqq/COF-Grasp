@@ -1,19 +1,114 @@
 const demo = document.querySelector('#demo');
 const start = document.querySelector('.start');
 const chapters = [...document.querySelectorAll('[data-time]')];
+const hlsScript = document.getElementById('hls-player');
+const playlist = 'assets/demo-parts/index.m3u8';
+const limitedData = navigator.connection?.saveData || navigator.connection?.type === 'cellular' ||
+  ['slow-2g','2g'].includes(navigator.connection?.effectiveType);
+let stream, manifestReady = false, onScreen = false, resumeDemo = false, started = false;
+let requestedTime = 0, pendingPlay = false;
+let playerReady = location.protocol === 'file:' || !!window.Hls;
 start.hidden = false;
 demo.controls = false;
 demo.tabIndex = -1;
 
+// Leave the poster in place through buffering, including a direct chapter jump.
+const demoCover = document.querySelector('.film .still');
+const fullCover = new Image();
+fullCover.src = demo.poster;
+fullCover.decode().then(()=>{demoCover.src=fullCover.src}).catch(()=>{});
+demo.addEventListener('playing',()=>demoCover.remove(),{once:true});
+
+function syncBuffer() {
+  if (!manifestReady) return;
+  if (!onScreen || (started ? demo.paused : limitedData)) stream.pauseBuffering();
+  else if (!stream.loadingEnabled) stream.startLoad(requestedTime);
+  else stream.resumeBuffering();
+}
+function setDemoVisibility() {
+  const visible = !document.hidden && (fraction >= .5 || document.fullscreenElement === demo);
+  if (visible === onScreen) return;
+  onScreen = visible;
+  if (!visible && !demo.paused && !demo.ended) {
+    resumeDemo = true;
+    demo.pause();
+  } else if (visible && pendingPlay && playerReady) {
+    playDemo(requestedTime);
+  } else if (visible && resumeDemo) {
+    resumeDemo = false;
+    demo.play().catch(()=>demo.focus({preventScroll:true}));
+  }
+  syncBuffer();
+}
+let fraction = 0;
+new IntersectionObserver(entries=>{
+  fraction = entries[entries.length-1].intersectionRatio;
+  setDemoVisibility();
+},{threshold:[0,.5]}).observe(demo);
+document.addEventListener('visibilitychange',setDemoVisibility);
+document.addEventListener('fullscreenchange',setDemoVisibility);
+demo.addEventListener('play',syncBuffer);
+demo.addEventListener('pause',syncBuffer);
+
+function prepareDemo() {
+  // Keep the existing MP4 for file previews and browsers without Media Source.
+  if (location.protocol === 'file:') return;
+  if (!window.Hls?.isSupported()) {
+    if (demo.canPlayType('application/vnd.apple.mpegurl')) demo.src=playlist;
+    return;
+  }
+  stream = new Hls({autoStartLoad:false,enableWorker:false,
+    maxBufferLength:6,maxMaxBufferLength:6,backBufferLength:12});
+  stream.on(Hls.Events.MANIFEST_PARSED,()=>{
+    manifestReady = true;
+    syncBuffer();
+  });
+  stream.on(Hls.Events.ERROR,(_,e)=>{
+    if (!e.fatal) return;
+    demo.pause();
+    manifestReady = false;
+    stream.destroy();
+    stream = null;
+    start.hidden = false;
+    start.dataset.retry = 'true';
+    start.setAttribute('aria-label','Retry demo');
+  });
+  stream.loadSource(playlist);
+  stream.attachMedia(demo);
+}
+function playerLoaded() {
+  playerReady = true;
+  prepareDemo();
+  if (pendingPlay && onScreen) playDemo(requestedTime);
+}
+if (playerReady) prepareDemo();
+else {
+  hlsScript.addEventListener('load',playerLoaded,{once:true});
+  hlsScript.addEventListener('error',playerLoaded,{once:true});
+}
+
 function playDemo(time) {
+  requestedTime = time;
+  if (!onScreen) demo.scrollIntoView({block:'center'});
+  pendingPlay = !playerReady;
+  if (pendingPlay) return;
+  started = true;
+  resumeDemo = false;
   start.hidden = true;
   demo.controls = true;
   demo.removeAttribute('tabindex');
   demo.currentTime = time;
-  demo.play().catch(() => demo.focus());
+  demo.play().catch(error => {
+    if (error.name !== 'AbortError') start.hidden=false;
+  });
+  syncBuffer();
 }
 start.onclick = () => {
-  playDemo(0);
+  if (start.hasAttribute('data-retry')) {
+    start.removeAttribute('data-retry');
+    prepareDemo();
+  }
+  playDemo(requestedTime);
   demo.focus({preventScroll: true});
 };
 for (const chapter of chapters) {
@@ -26,6 +121,13 @@ demo.addEventListener('timeupdate', () => {
     else c.removeAttribute('aria-current');
   }
 });
+
+// Each full figure replaces its own inline preview only after decoding.
+for (const image of document.querySelectorAll('.progressive > img:first-child')) {
+  const ready = () => image.decode().then(()=>image.nextElementSibling?.remove()).catch(()=>{});
+  if (image.complete) ready();
+  else image.addEventListener('load',ready,{once:true});
+}
 
 function selectButton(chosen) {
   for (const button of chosen.parentElement.querySelectorAll('button')) {
@@ -50,8 +152,7 @@ const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const tiles = [];
 let grid, gridURL, preview, previewURL, selectedSeries, selectedPhase, prioritize;
 let inView = false, resumeAt = 0, restoring = false;
-const restricted = navigator.connection?.saveData || navigator.connection?.type === 'cellular' ||
-  ['slow-2g','2g'].includes(navigator.connection?.effectiveType);
+const restricted = limitedData;
 
 // A whole stage fits in a single small WebP. Decode these during the first visit,
 // so even a cold video can be shown at the correct pose in the click handler.
@@ -301,15 +402,12 @@ function galleryAssets() {
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
   const phases = [...stages.querySelectorAll('button')].map(b => b.dataset.phase).reverse();
   const real = clips.map(video=>video.getAttribute('src'));
-  const list = [gridPath(objects[0],'final')];
+  const list = [gridPath(objects[0],'final'),real[0],'assets/objects.js','workspace/hand.js'];
   // Interleave real clips with the default grid, before intermediate stages.
   for (const [i,id] of objects.entries()) {
     if (i) list.push(gridPath(id,'final'));
-    if (real[i]) list.push(real[i]);
-    if (i === 2) list.push('assets/objects.js','workspace/hand.js');
+    if (i && real[i]) list.push(real[i]);
   }
-  // Keep the 18 MB demo out of the initial burst. Playing it always takes priority.
-  list.push(demo.getAttribute('src'));
   for (const phase of phases.slice(1)) {
     for (const id of objects) list.push(gridPath(id,phase));
   }
@@ -318,7 +416,7 @@ function galleryAssets() {
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=7');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=8');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -348,7 +446,11 @@ async function warmGallery() {
       image.loading = 'eager';
     }
   }
-  if (!restricted && inventory.includes('workspace/hand.js')) workspaceFrame.loading = 'eager';
+  function preparePanel(path) {
+    if (path === 'workspace/hand.js') workspaceFrame.loading = 'eager';
+    if (path === 'assets/objects.js') document.dispatchEvent(new Event('objects-ready'));
+  }
+  if (!restricted) inventory.forEach(preparePanel);
   const cached = new Set(inventory);
   const assets = galleryAssets();
   const queue = assets.filter(path => !cached.has(path));
@@ -381,13 +483,9 @@ async function warmGallery() {
   function pump(urgent) {
     if (paused || !navigator.onLine) return;
     // Leave capacity for media the visitor is actually watching.
-    const busy = !demo.paused || trialsVisible || buffering();
-    const limit = urgent ? Math.min(running + 1, parallel + 1) : busy ? 1 : parallel;
+    const busy = trialsVisible || buffering();
+    const limit = urgent ? Math.min(running + 1, parallel + 1) : busy ? 1 : demo.paused ? parallel : Math.min(2,parallel);
     while (queue.length && running < limit) {
-      if (!demo.paused && queue[0] === demo.getAttribute('src')) {
-        if (queue.length === 1) break;
-        queue.push(queue.shift());
-      }
       const path = queue.shift();
       running++;
       request(path,path===urgent).then(saved => {
@@ -395,7 +493,7 @@ async function warmGallery() {
         if (saved) {
           progress.value++;
           failures = 0;
-          if (path === 'workspace/hand.js') workspaceFrame.loading = 'eager';
+          preparePanel(path);
           if (progress.value === progress.max) {
             while (images.length) warmFigure();
           } else if (progress.value >= 2 && !buffering()) warmFigure();
@@ -458,6 +556,13 @@ function syncTrials() {
 }
 for (const video of clips) {
   const button = video.nextElementSibling;
+  // The browser may clear the native poster as soon as play() is requested.
+  const cover = new Image();
+  cover.alt = '';
+  cover.className = 'still';
+  cover.src = video.poster;
+  button.before(cover);
+  video.requestVideoFrameCallback(()=>cover.remove());
   video.controls = false;
   video.muted = true;
   button.hidden = false;

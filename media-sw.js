@@ -7,13 +7,14 @@ const grids = /^assets\/grid30\/O\d\d-(?:init|stage[12]|final)\.mp4$/;
 const gallery = /^assets\/(?:edge01|iris|upright)\/grasps\/O\d\d\/(?:linkerhand|shadowhand|allegrohand)\/0[123]\/(?:init|stage[12]|final)\.mp4$/;
 const sheet = /^assets\/grid\/O\d\d-(?:init|stage[12]|final)\.webp$/;
 const demo = 'assets/demo-30fps.mp4';
+const segment = /^assets\/demo-parts\/(?:init\.mp4|\d{2}\.m4s)$/;
 const real = /^assets\/30fps\/real\/[a-z]+\.mp4$/;
 function movie(path) {
   return grids.test(path) || gallery.test(path) || path === demo || real.test(path);
 }
 function allowed(path) {
   return path === 'assets/objects.js' || path === 'workspace/hand.js' ||
-    movie(path) || sheet.test(path);
+    movie(path) || sheet.test(path) || segment.test(path);
 }
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));

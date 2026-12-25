@@ -44,21 +44,13 @@ const bitmap = document.createElement('canvas');
 bitmap.width = nx;
 bitmap.height = ny;
 const raster = bitmap.getContext('2d');
-function pixels(peak, ref, heat) {
+function pixels(peak) {
   const img = raster.createImageData(nx, ny);
   for (let i = 0; i < peak.length; i++) {
     if (peak[i] < 0) continue;
     const j = i * 4;
-    if (heat) {
-      const k = 3 * Math.min(255, Math.round(peak[i] * 255 / colorMax));
-      img.data[j] = viridis[k]; img.data[j+1] = viridis[k+1]; img.data[j+2] = viridis[k+2];
-    } else {
-      const dx = i % nx - ref.x, dy = maxY - Math.floor(i / nx) - ref.y;
-      const inside = dx * dx + dy * dy <= ref.r * ref.r;
-      img.data[j] = inside ? 137 : 132;
-      img.data[j+1] = inside ? 124 : 164;
-      img.data[j+2] = inside ? 205 : 188;
-    }
+    const k = 3 * Math.min(255, Math.round(peak[i] * 255 / colorMax));
+    img.data[j] = viridis[k]; img.data[j+1] = viridis[k+1]; img.data[j+2] = viridis[k+2];
     img.data[j+3] = 255;
   }
   raster.putImageData(img, 0, 0);
@@ -72,7 +64,7 @@ function fit(canvas) {
   return {width, height, d};
 }
 
-function plot(canvas, data, heat) {
+function plot(canvas, data) {
   const {width, height, d} = fit(canvas);
   if (!width || !height) return;
   const {ref, peak} = data;
@@ -82,7 +74,7 @@ function plot(canvas, data, heat) {
   const fs = Math.max(10, Math.min(14, Math.floor(width / 19)));
   const small = width < 280;
   const lo = -12, hi = 110, bot = -65, top = 110;
-  const legend = heat ? (small ? 26 : 58) : 0;
+  const legend = small ? 26 : 58;
   const available = width - (small ? 31 : 54) - legend;
   const scale = Math.min(available/(hi-lo), (height - fs*(small ? 4.05 : 3.2) - 6)/(top-bot));
   const x0 = (width - (hi-lo)*scale - legend + (small ? 21 : 33)) / 2;
@@ -113,28 +105,26 @@ function plot(canvas, data, heat) {
   else { c.translate(x0-36,Y(22)); c.rotate(-Math.PI/2) }
   c.textAlign = 'center'; text('y (mm)',0,0);
   c.restore();
-  pixels(peak,ref,heat);
+  pixels(peak);
   c.imageSmoothingEnabled = false;
   c.drawImage(bitmap, X(-.5),Y(maxY+.5), nx*scale,ny*scale);
-  if (heat) {
-    const bar = x1 + (small ? 4 : 12);
-    const h = y1 - y0 - 2 * fs, w = small ? 6 : 12;
-    const grad = c.createLinearGradient(0,y1-fs,0,y0+fs);
-    for(let i = 0; i <= 255; i += 5) {
-      grad.addColorStop(i/255, 'rgb(' + viridis.slice(i*3,i*3+3).join(',') + ')');
-    }
-    c.fillStyle=grad;
-    c.fillRect(bar,y0+fs,w,h);
-    c.fillStyle=ink;
-    c.textAlign='left';
-    for (const t of [0,8,16,24,32]) text(t,bar+w+3,y1-fs-h*t/colorMax);
-    if (!small) {
-      c.save();c.translate(bar+w+34,(y1+y0)/2);c.rotate(-Math.PI/2);
-      c.textAlign='center';text('w (10⁻⁴ m²/rad²)',0,0);
-      c.restore();
-    } else {
-      text('w', bar, y0);
-    }
+  const bar = x1 + (small ? 4 : 12);
+  const h = y1 - y0 - 2 * fs, w = small ? 6 : 12;
+  const grad = c.createLinearGradient(0,y1-fs,0,y0+fs);
+  for(let i = 0; i <= 255; i += 5) {
+    grad.addColorStop(i/255, 'rgb(' + viridis.slice(i*3,i*3+3).join(',') + ')');
+  }
+  c.fillStyle=grad;
+  c.fillRect(bar,y0+fs,w,h);
+  c.fillStyle=ink;
+  c.textAlign='left';
+  for (const t of [0,8,16,24,32]) text(t,bar+w+3,y1-fs-h*t/colorMax);
+  if (!small) {
+    c.save();c.translate(bar+w+34,(y1+y0)/2);c.rotate(-Math.PI/2);
+    c.textAlign='center';text('w (10⁻⁴ m²/rad²)',0,0);
+    c.restore();
+  } else {
+    text('w', bar, y0);
   }
   const x=X(ref.x), y=Y(ref.y), radius=ref.r*scale;
   c.beginPath();c.arc(x,y,radius,0,2*Math.PI);
@@ -148,18 +138,16 @@ function plot(canvas, data, heat) {
   c.textAlign='center';
   const letter=(s,u,v)=>{c.strokeText(s,u,v);text(s,u,v)};
   letter('C',x+8,y-7);
-  if (!heat) {
-    c.lineWidth=1;c.strokeStyle=red;
-    line(X(0),Y(0),X(2*ref.x),Y(2*ref.y));
-    c.fillStyle=red;
-    c.beginPath(); c.arc(X(2*ref.x),Y(2*ref.y),2.7,0,2*Math.PI);c.fill();
-    const rx=ref.y*scale, ry=ref.x*scale;
-    c.setLineDash([2,2]);line(x,y,x+rx,y+ry);c.setLineDash([]);
-    c.fillStyle=ink;
-    c.strokeStyle='rgba(255,255,255,.83)';
-    c.lineWidth=2.5;
-    letter('r',x+rx*.59+6,y+ry*.59+3);
-  }
+  c.lineWidth=1;c.strokeStyle=red;
+  line(X(0),Y(0),X(2*ref.x),Y(2*ref.y));
+  c.fillStyle=red;
+  c.beginPath(); c.arc(X(2*ref.x),Y(2*ref.y),2.7,0,2*Math.PI);c.fill();
+  const rx=ref.y*scale, ry=ref.x*scale;
+  c.setLineDash([2,2]);line(x,y,x+rx,y+ry);c.setLineDash([]);
+  c.fillStyle=ink;
+  c.strokeStyle='rgba(255,255,255,.83)';
+  c.lineWidth=2.5;
+  letter('r',x+rx*.59+6,y+ry*.59+3);
   const tip=data.tip;
   c.beginPath();c.arc(X(tip.x),Y(tip.y),small?2.6:3.8,0,2*Math.PI);
   c.lineWidth=1.5;c.strokeStyle='white';c.fillStyle=ink;c.fill();c.stroke();
@@ -370,8 +358,7 @@ function makeViewer() {
 let current, drawHand;
 function draw() {
   if (drawHand) drawHand();
-  plot(get('reference'),current,false);
-  plot(get('heatmap'),current,true);
+  plot(get('heatmap'),current);
 }
 function update() {
   const percent=slider.valueAsNumber;
