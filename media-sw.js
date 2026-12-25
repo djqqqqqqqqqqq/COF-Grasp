@@ -3,12 +3,14 @@
 const store = 'cof-grasp-media-v1';
 const scope = self.registration.scope;
 const pending = new Map();
+const grids = /^assets\/grid30\/O\d\d-(?:init|stage[12]|final)\.mp4$/;
 const gallery = /^assets\/(?:edge01|iris|upright)\/grasps\/O\d\d\/(?:linkerhand|shadowhand|allegrohand)\/0[123]\/(?:init|stage[12]|final)\.mp4$/;
 const sheet = /^assets\/grid\/O\d\d-(?:init|stage[12]|final)\.webp$/;
 function allowed(path) {
   return path === 'assets/objects.js' || path === 'workspace/hand.js' ||
-    gallery.test(path) || sheet.test(path);
+    gallery.test(path) || grids.test(path) || sheet.test(path);
 }
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
 // Foreground playback and background warming join the same full-file request.
@@ -56,7 +58,7 @@ self.addEventListener('fetch', event => {
   if (!allowed(path)) return;
   const header = request.headers.get('Range');
   const range = header && /^bytes=(\d*)-(\d*)$/.exec(header);
-  if (header && (!gallery.test(path) || !range || !(range[1] || range[2]))) return;
+  if (header && ((!gallery.test(path) && !grids.test(path)) || !range || !(range[1] || range[2]))) return;
   const result = getAsset(path, false);
   event.waitUntil(result.then(asset => asset.saved).catch(() => {}));
   event.respondWith(result.then(asset => playback(asset.response.clone(), range), () => fetch(request)));

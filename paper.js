@@ -51,7 +51,9 @@ const hands = document.querySelector('.hands');
 const stages = document.querySelector('#grasp-stages');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const tiles = [];
-for (const column of hands.querySelectorAll('figure')) {
+let grid, gridURL, preview, previewURL, selectedSeries, resumeWarmup, startTimer;
+let inView = false, resumeAt = 0, restoring = false;
+for (const [col,column] of hands.querySelectorAll('figure').entries()) {
   const first = column.querySelector('.hand-media');
   const caption = column.querySelector('figcaption');
   for (let row=0; row<3; row++) {
@@ -59,41 +61,27 @@ for (const column of hands.querySelectorAll('figure')) {
     if (row) caption.before(cell);
     const button = cell.querySelector('[data-hand]');
     const toggle = cell.querySelector('.play-hand');
-    const video = button.querySelector('video');
-    const tile = {row, cell, button, toggle, video, name:caption.textContent};
+    const canvas = button.querySelector('canvas');
+    const ctx = canvas.getContext('2d', {alpha:false});
+    const tile = {row,col,cell,button,toggle,canvas,ctx,name:caption.textContent,time:0};
     button.style.setProperty('--row',row*50+'%');
     tiles.push(tile);
     toggle.onclick = () => {
-      if (video.error) video.load();
-      tile.paused = !tile.paused;
-      if (!tile.paused) align(video);
+      if (grid?.error) releaseGrid();
+      else tile.paused = !tile.paused;
       updateRotation();
+      resumeWarmup?.();
     };
     button.onclick = () => {
-      openViewer(tile.original, tile.title, true, true);
-      player.currentTime = video.currentTime;
-    };
-    // A changing src or poster can leave the previous decoded frame on screen.
-    video.onloadeddata = video.onplaying = () => {
-      if (video.currentSrc === video.src && video.readyState >= 2) video.classList.add('decoded');
-    };
-    video.oncanplay = () => {
-      if (cell.hidden || tile.paused) return;
-      align(video, playingTile(video));
-      if (video.paused) updateRotation();
-    };
-    video.onerror = () => {
-      if (!cell.hidden && video.error) {
-        tile.paused = true;
-        updateRotation();
-      }
+      openViewer(tile.original,tile.title,true,true);
+      player.currentTime = tile.time;
     };
   }
 }
 
-let resumeWarmup;
-let inView = false, syncTimer = 0, selectedSeries, startTimer;
-let preview, previewURL;
+function gridPath(series,phase) {
+  return 'assets/grid30/'+series+'-'+phase+'.mp4';
+}
 function clipPath(series,hand,slot,phase) {
   const upright = uprightSlots.has([series,hand,slot].join('/'));
   const finish = upright ? 'upright' : hand==='allegrohand' ? 'iris' : 'edge01';
@@ -113,106 +101,133 @@ function loadPreview() {
   };
   image.src = previewURL;
 }
-function playingTile(exclude) {
-  return tiles.find(t => t.video!==exclude && !t.cell.hidden && !t.paused && !t.video.paused && t.video.readyState>=3 && !t.video.seeking);
+
+// One decoded movie per object and stage. Each canvas copies only its own cell.
+function paint(tile,time) {
+  const {ctx,canvas,col,row} = tile;
+  const {width:w,height:h} = canvas;
+  ctx.drawImage(grid,col*w,row*h,w,h,0,0,w,h);
+  tile.time = time;
+  if (!canvas.classList.contains('decoded')) canvas.classList.add('decoded');
 }
-function align(video, leader = playingTile()) {
-  if (!leader || leader.video===video || video.seeking || !video.duration) return;
-  // Never seek past the downloaded portion just to follow another tile.
-  if (!video.buffered.length || leader.video.currentTime >= video.buffered.end(video.buffered.length-1)) return;
-  const delta = Math.abs(video.currentTime - leader.video.currentTime);
-  if (Math.min(delta,video.duration-delta) > .09) video.currentTime = leader.video.currentTime;
+function releaseGrid() {
+  if (!grid) return;
+  const old = grid;
+  grid = null;
+  old.pause();
+  old.removeAttribute('src');
+  old.load();
+}
+function loadGrid() {
+  const video = grid = document.createElement('video');
+  video.loop = video.muted = video.playsInline = true;
+  video.preload = 'auto';
+  restoring = true;
+  // Recover separately frozen viewing angles, then resume on the shared timeline.
+  const stops = [...new Set(tiles.filter(t=>t.paused).map(t=>t.time))];
+  const times = stops.filter(t=>t!==resumeAt).concat(resumeAt);
+  function restore() {
+    if (grid!==video || video.seeking || !times.length || video.readyState<2) return;
+    const time = times[0];
+    if (Math.abs(video.currentTime-time) > .016) {
+      video.currentTime = time;
+      return;
+    }
+    for (const tile of tiles) {
+      if (tile.paused ? tile.time===time : times.length===1) paint(tile,time);
+    }
+    times.shift();
+    if (times.length) return restore();
+    restoring = false;
+    updateRotation();
+  }
+  function draw(now,frame) {
+    if (grid!==video) return;
+    if (!restoring && video.readyState>=2) {
+      for (const tile of tiles) if (!tile.paused) paint(tile,frame.mediaTime);
+    }
+    video.requestVideoFrameCallback(draw);
+  }
+  video.onloadeddata = video.onseeked = restore;
+  video.oncanplay = () => {
+    restore();
+    resumeWarmup?.();
+  };
+  video.onerror = () => {
+    if (grid!==video) return;
+    updateRotation();
+    resumeWarmup?.();
+  };
+  video.src = gridURL;
+  video.requestVideoFrameCallback(draw);
 }
 function updateRotation() {
-  const active = inView && !startTimer && !document.hidden && !viewer.open;
-  clearInterval(syncTimer);
-  let playing = false;
-  for (const tile of tiles) {
-    const {cell,video,toggle,paused,title} = tile;
-    if (cell.hidden) continue;
-    toggle.classList.toggle('playing', !paused);
-    toggle.classList.toggle('retry', !!video.error);
-    toggle.title = video.error ? 'Video unavailable. Retry playback' : '';
-    toggle.setAttribute('aria-label', (video.error?'Retry ':paused?'Play ':'Pause ') + title);
-    if (active && tile.needsSource) {
-      video.preload = tile.resumeAt ? 'auto' : 'none';
-      video.src = tile.original;
-      tile.needsSource = false;
-      if (tile.resumeAt) video.currentTime = tile.resumeAt;
-    }
-    if (!active || paused) {
-      video.pause();
-      continue;
-    }
-    playing = true;
-    if (!video.paused) continue;
-    const source = video.src;
-    align(video);
-    video.play().catch(error => {
-      if (error.name==='AbortError' || source!==video.src || cell.hidden) return;
-      tile.paused = true;
-      updateRotation();
-    });
+  for (const {toggle,paused,title} of tiles) {
+    toggle.classList.toggle('playing', !paused && !grid?.error);
+    toggle.classList.toggle('retry', !!grid?.error);
+    toggle.title = grid?.error ? 'Video unavailable. Retry playback' : '';
+    toggle.setAttribute('aria-label',(grid?.error?'Retry ':paused?'Play ':'Pause ')+title);
   }
-  if (playing) syncTimer = setInterval(() => {
-    for (const t of tiles) if (!t.cell.hidden && !t.paused && t.video.readyState>=3) align(t.video);
-  }, 450);
+  const active = inView && !startTimer && !document.hidden && !viewer.open;
+  const play = tiles.some(tile=>!tile.paused);
+  if (!active || (!play && !tiles.some(t=>t.time))) return grid?.pause();
+  if (grid?.error) return;
+  if (!grid) loadGrid();
+  if (!play) return grid.pause();
+  if (restoring || !grid.paused) return;
+  const video = grid;
+  video.play().catch(error => {
+    if (error.name==='AbortError' || grid!==video) return;
+    tiles.forEach(tile=>tile.paused=true);
+    updateRotation();
+    resumeWarmup?.();
+  });
 }
 
 function showGrasps() {
   const choice = document.querySelector('[data-object][aria-pressed="true"]');
   const step = stages.querySelector('[aria-pressed="true"]');
   const {series} = choice.dataset;
+  const phase = step.dataset.phase;
   const view = graspViews[series];
-  const initial = step.dataset.phase === 'init';
-  const crop = initial ? view.init : view;
-  const changed = selectedSeries !== series;
-  const time = playingTile()?.video.currentTime;
+  const crop = phase==='init' ? view.init : view;
+  const changed = selectedSeries!==series;
+  const reset = changed || grid?.error;
+  resumeAt = changed ? 0 : (tiles.find(t=>!t.paused) || tiles[0]).time;
+  releaseGrid();
   selectedSeries = series;
   clearTimeout(startTimer);
+  gridURL = gridPath(series,phase);
   preview = null;
-  previewURL = previewPath(series,step.dataset.phase);
+  previewURL = previewPath(series,phase);
   hands.classList.remove('has-preview');
   hands.style.removeProperty('--sheet');
   if (inView) loadPreview();
   hands.style.setProperty('--zoom',crop.zoom);
   hands.style.setProperty('--ratio',crop.ratio);
   hands.style.gridTemplateColumns = crop.cols || '';
-  hands.classList.toggle('initial', initial);
+  hands.classList.toggle('initial',phase==='init');
   for (const tile of tiles) {
-    const {button,video,cell,name,row} = tile;
+    const {button,canvas,cell,name,row} = tile;
     const hand = button.dataset.hand;
     const slot = view[hand][row];
-    const offset = changed ? 0 : (tile.paused ? video.currentTime : time ?? video.currentTime);
-    if (changed || video.error) tile.paused = motion.matches;
-    video.classList.remove('decoded');
-    video.pause();
-    if (video.hasAttribute('src')) {
-      video.removeAttribute('src');
-      video.load();
-    }
-    cell.hidden = !slot;
-    if (cell.hidden) {
-      delete button.dataset.slot;
-      continue;
-    }
+    if (reset) tile.paused = motion.matches;
+    if (changed) tile.time = 0;
+    canvas.classList.remove('decoded');
     button.dataset.slot = slot;
     const upright = uprightSlots.has([series,hand,slot].join('/'));
     tile.title = [name,choice.textContent,step.textContent,'row '+(row+1)].join(' · ');
     button.setAttribute('aria-label','Enlarge '+tile.title);
     cell.style.setProperty('--slide',(upright ? -1 : 1)*crop.slide[hand][row]+'%');
-    video.muted = true;
-    tile.original = clipPath(series,hand,slot,step.dataset.phase);
-    tile.needsSource = true;
-    tile.resumeAt = offset;
+    tile.original = clipPath(series,hand,slot,phase);
   }
-  // Avoid starting nine downloads for each intermediate choice during rapid clicks.
   startTimer = setTimeout(() => {
     startTimer = 0;
     updateRotation();
-  },100);
+  },60);
   updateRotation();
 }
+
 for (const choice of document.querySelectorAll('[data-object], #grasp-stages button')) {
   choice.onfocus = choice.onpointerenter = () => {
     if (choice.getAttribute('aria-pressed') === 'true' || navigator.connection?.saveData) return;
@@ -263,25 +278,24 @@ function galleryAssets() {
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
   const phases = [...stages.querySelectorAll('button')].map(b => b.dataset.phase).reverse();
   const list = [];
-  function clips(series,phase) {
-    for (const {button,row} of tiles) {
-      const hand = button.dataset.hand;
-      list.push(clipPath(series,hand,graspViews[series][hand][row],phase));
-    }
-  }
-  // First impressions, interactive data and final grasps precede the earlier stages.
-  for (const id of objects) list.push(previewPath(id,'final'));
-  clips(objects[0],'final');
+  list.push(previewPath(objects[0],'final'),gridPath(objects[0],'final'));
+  for (const id of objects.slice(1)) list.push(previewPath(id,'final'));
   list.push('assets/objects.js','workspace/hand.js');
-  for (const phase of phases.slice(1)) for (const id of objects) list.push(previewPath(id,phase));
-  for (const phase of phases) for (const id of objects) {
-    if (phase !== 'final' || id !== objects[0]) clips(id,phase);
+  for (const id of objects.slice(1)) list.push(gridPath(id,'final'));
+  for (const phase of phases.slice(1)) {
+    for (const id of objects) list.push(previewPath(id,phase),gridPath(id,phase));
   }
   return list;
 }
 
 async function warmGallery() {
-  await navigator.serviceWorker.register('./media-sw.js');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=3');
+  const next = installed.installing || installed.waiting;
+  if (next && next.state!=='activated') {
+    await new Promise(resolve => next.addEventListener('statechange', () => {
+      if (next.state==='activated' || next.state==='redundant') resolve();
+    }));
+  }
   const registration = await navigator.serviceWorker.ready;
   function request(path) {
     return new Promise(resolve => {
@@ -318,7 +332,7 @@ async function warmGallery() {
     if (paused || !navigator.onLine) return;
     const playing = !demo.paused || viewer.open;
     if ((!demo.paused && demo.readyState < 4) || (viewer.open && !player.hidden && player.readyState < 4)) return;
-    if (inView && tiles.some(t => !t.paused && t.video.readyState < 3)) return;
+    if (inView && !grid?.error && tiles.some(t => !t.paused) && (!grid || grid.readyState<3)) return;
     while (queue.length && running < (playing ? 1 : 2)) {
       const path = queue.shift();
       running++;
@@ -348,10 +362,6 @@ async function warmGallery() {
   player.addEventListener('canplaythrough',pump);
   demo.addEventListener('pause',pump);
   viewer.addEventListener('close',pump);
-  for (const {video} of tiles) {
-    video.addEventListener('canplay',pump);
-    video.addEventListener('error',pump);
-  }
   refresh();
   pump();
 }

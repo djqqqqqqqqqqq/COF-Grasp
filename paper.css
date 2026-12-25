@@ -50,7 +50,7 @@ figure img, figure video, .frame img {display: block; width: 100%; height: auto}
 .hand-media + .hand-media {margin-top: 6px}
 .hand-media {position: relative}
 .hands [data-hand] {position: relative; display: block; width: 100%; height: calc(var(--cell-width) / var(--ratio)); cursor: zoom-in; overflow: hidden}
-.hands video, .hands [data-hand]::before {position: absolute; width: var(--cell-width); aspect-ratio: 4/3; top: 50%; left: 50%; translate: -50% 0; pointer-events: none; transform: translateY(calc(-50% + var(--slide))) scale(var(--zoom))}
+.hands canvas, .hands [data-hand]::before {position: absolute; width: var(--cell-width); aspect-ratio: 4/3; top: 50%; left: 50%; translate: -50% 0; pointer-events: none; transform: translateY(calc(-50% + var(--slide))) scale(var(--zoom))}
 .hands [data-hand]::before {
   content: "";
   background: var(--sheet,none) var(--column) var(--row) / 300% 300% no-repeat;
@@ -58,7 +58,7 @@ figure img, figure video, .frame img {display: block; width: 100%; height: auto}
 .hands [data-hand="linkerhand"] {--column: 0%}
 .hands [data-hand="shadowhand"] {--column: 50%}
 .hands [data-hand="allegrohand"] {--column: 100%}
-.hands video:not(.decoded) {opacity: 0}
+.hands canvas:not(.decoded) {opacity: 0}
 .hands [data-hand]:has(.decoded)::before {display: none}
 .hands:not(.has-preview) [data-hand]:not(:has(.decoded))::after,
 .model[aria-busy="true"]::after {

@@ -8,10 +8,10 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>COF-Grasp Project Page · Shanghai Jiao Tong University</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="paper.css?v=2">
+  <link rel="stylesheet" href="paper.css?v=3">
   <link rel="stylesheet" href="cover.css">
   <script defer src="assets/grasp-views.js"></script>
-  <script defer src="paper.js?v=2"></script>
+  <script defer src="paper.js?v=3"></script>
   <script defer src="objects.js?v=2" data-src="assets/objects.js"></script>
 </head>
 <body id="top">
@@ -148,7 +148,7 @@
         <figure>
           <div class="hand-media">
             <button type="button" data-hand="linkerhand" aria-label="Enlarge LinkerHand L20 view">
-              <video muted loop playsinline preload="none" width="800" height="600"></video>
+              <canvas width="640" height="480" aria-hidden="true"></canvas>
             </button>
             <button class="play-hand" type="button" aria-label="Play LinkerHand L20 rotation"></button>
           </div>
@@ -157,7 +157,7 @@
         <figure>
           <div class="hand-media">
             <button type="button" data-hand="shadowhand" aria-label="Enlarge ShadowHand view">
-              <video muted loop playsinline preload="none" width="800" height="600"></video>
+              <canvas width="640" height="480" aria-hidden="true"></canvas>
             </button>
             <button class="play-hand" type="button" aria-label="Play ShadowHand rotation"></button>
           </div>
@@ -166,7 +166,7 @@
         <figure>
           <div class="hand-media">
             <button type="button" data-hand="allegrohand" aria-label="Enlarge Allegro Hand view">
-              <video muted loop playsinline preload="none" width="800" height="600"></video>
+              <canvas width="640" height="480" aria-hidden="true"></canvas>
             </button>
             <button class="play-hand" type="button" aria-label="Play Allegro Hand rotation"></button>
           </div>
@@ -176,7 +176,7 @@
       <div id="gallery-cache" hidden>
         <span></span>
         <progress aria-label="Gallery files cached"></progress>
-        <button type="button" title="Save gallery and model files on this device (up to 327 MB)"></button>
+        <button type="button" title="Save gallery and model files on this device (about 110 MB)"></button>
       </div>
     </section>
 
