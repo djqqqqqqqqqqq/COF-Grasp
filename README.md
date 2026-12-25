@@ -5,7 +5,7 @@
 Jiaqi Dong, Bufan Qian, Zihang Geng, Wenxiao Wang, Weichao Guo, and Xinjun Sheng<br>
 Shanghai Jiao Tong University · IEEE Robotics and Automation Letters (RA-L)
 
-[Accepted manuscript](assets/cof_grasp.pdf) · [Demo video](assets/demo.mp4)
+[Project page](https://djqqqqqqqqqqq.github.io/COF-Grasp-Website/) · [Paper](assets/cof_grasp.pdf) · [Demo video](https://djqqqqqqqqqqq.github.io/COF-Grasp-Website/#video) · [Grasp gallery](https://djqqqqqqqqqqq.github.io/COF-Grasp-Website/#grasps)
 
 COF-Grasp generates dexterous grasp candidates by relating contact, operation, and function-sensitive regions on an object to the kinematics of a robotic hand.
 
