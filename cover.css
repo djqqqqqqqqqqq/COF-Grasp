@@ -130,7 +130,7 @@
 @media(max-width: 465px) {
   #cover .authors {grid-template-columns: repeat(2, max-content); column-gap: 18px}
 }
-@media(max-width: 540px) {
+@media(max-width: 730px) {
   #cover .resources {gap: 6px; flex-wrap: wrap}
   #cover .resources > * {min-width: 0; padding-inline: clamp(6px, 2vw, 11px); gap: 4px; font-size: 14px; white-space: nowrap}
   #cover .resources .star-link span span {display: none}
@@ -138,5 +138,9 @@
 @media(max-width: 365px) {
   .chapters {grid-template-columns: repeat(2,1fr)}
   #cover .authors {max-width: 270px}
-  #cover .resources button svg {display: none}
+  #cover .resources {gap: 4px}
+  #cover .resources > * {font-size: 13px; padding-inline: 5px}
+}
+@media(max-width: 455px) {
+  #cover .resources > :not(.star-link) svg {display: none}
 }
