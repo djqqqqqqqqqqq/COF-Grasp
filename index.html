@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>COF-Grasp Project Page · Shanghai Jiao Tong University</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="paper.css?v=5">
+  <link rel="stylesheet" href="paper.css?v=6">
   <link rel="stylesheet" href="cover.css">
   <link rel="preload" as="image" fetchpriority="high" href="assets/demo-title.jpg">
   <link rel="preload" as="image" data-atlas="final" href="assets/previews-final.webp">
@@ -16,7 +16,7 @@
   <link rel="preload" as="image" data-atlas="stage1" href="assets/previews-stage1.webp">
   <link rel="preload" as="image" data-atlas="init" href="assets/previews-init.webp">
   <script defer src="assets/grasp-views.js"></script>
-  <script defer src="paper.js?v=5"></script>
+  <script defer src="paper.js?v=6"></script>
   <script defer src="objects.js?v=2" data-src="assets/objects.js"></script>
 </head>
 <body id="top">
@@ -41,7 +41,7 @@
   <main class="wrap">
     <section id="video" aria-label="Supplementary video">
       <div class="film">
-        <video id="demo" controls playsinline preload="none" width="1920" height="1080" src="assets/demo-12fps.mp4" poster="assets/demo-title.jpg" aria-label="COF-Grasp supplementary video"></video>
+        <video id="demo" controls playsinline preload="none" width="1920" height="1080" src="assets/demo-30fps.mp4" poster="assets/demo-title.jpg" aria-label="COF-Grasp supplementary video"></video>
         <button class="start" hidden type="button" aria-label="Play demo, 2 minutes 50 seconds">
           <span aria-hidden="true"><i></i></span>
         </button>
@@ -181,7 +181,7 @@
       <div id="gallery-cache" hidden>
         <span></span>
         <progress aria-label="Gallery files cached"></progress>
-        <button type="button" title="Cache videos and models on this device (about 434 MB)"></button>
+        <button type="button" title="Cache videos and models on this device (about 136 MB)"></button>
       </div>
     </section>
 
@@ -267,43 +267,43 @@
       </figure>
       <h3>Experimental Videos</h3>
       <div class="real-clips">
-        <a href="assets/12fps/real/twl.mp4" data-movie data-caption="Trowel" aria-label="Play trowel clip">
+        <a href="assets/30fps/real/twl.mp4" data-movie data-caption="Trowel" aria-label="Play trowel clip">
           <span class="frame"><img loading="lazy" src="assets/real/twl.jpg" alt="" width="464" height="464"></span>
           Trowel
         </a>
-        <a href="assets/12fps/real/ms.mp4" data-movie data-caption="Mouse" aria-label="Play mouse clip">
+        <a href="assets/30fps/real/ms.mp4" data-movie data-caption="Mouse" aria-label="Play mouse clip">
           <span class="frame"><img loading="lazy" src="assets/real/ms.jpg" alt="" width="464" height="464"></span>
           Mouse
         </a>
-        <a href="assets/12fps/real/scg.mp4" data-movie data-caption="Scanner" aria-label="Play scanner clip">
+        <a href="assets/30fps/real/scg.mp4" data-movie data-caption="Scanner" aria-label="Play scanner clip">
           <span class="frame"><img loading="lazy" src="assets/real/scg.jpg" alt="" width="464" height="464"></span>
           Scanner
         </a>
-        <a href="assets/12fps/real/wtc.mp4" data-movie data-caption="Spray bottle" aria-label="Play spray bottle clip">
+        <a href="assets/30fps/real/wtc.mp4" data-movie data-caption="Spray bottle" aria-label="Play spray bottle clip">
           <span class="frame"><img loading="lazy" src="assets/real/wtc.jpg" alt="" width="464" height="464"></span>
           Spray bottle
         </a>
-        <a href="assets/12fps/real/drl.mp4" data-movie data-caption="Drill" aria-label="Play drill clip">
+        <a href="assets/30fps/real/drl.mp4" data-movie data-caption="Drill" aria-label="Play drill clip">
           <span class="frame"><img loading="lazy" src="assets/real/drl.jpg" alt="" width="464" height="464"></span>
           Drill
         </a>
-        <a href="assets/12fps/real/fl.mp4" data-movie data-caption="Flashlight" aria-label="Play flashlight clip">
+        <a href="assets/30fps/real/fl.mp4" data-movie data-caption="Flashlight" aria-label="Play flashlight clip">
           <span class="frame"><img loading="lazy" src="assets/real/fl.jpg" alt="" width="464" height="464"></span>
           Flashlight
         </a>
-        <a href="assets/12fps/real/rm.mp4" data-movie data-caption="Remote" aria-label="Play remote clip">
+        <a href="assets/30fps/real/rm.mp4" data-movie data-caption="Remote" aria-label="Play remote clip">
           <span class="frame"><img loading="lazy" src="assets/real/rm.jpg" alt="" width="464" height="464"></span>
           Remote
         </a>
-        <a href="assets/12fps/real/spr.mp4" data-movie data-caption="Pump bottle" aria-label="Play pump bottle clip">
+        <a href="assets/30fps/real/spr.mp4" data-movie data-caption="Pump bottle" aria-label="Play pump bottle clip">
           <span class="frame trim"><img loading="lazy" src="assets/real/spr.jpg" alt="" width="464" height="464"></span>
           Pump bottle
         </a>
-        <a href="assets/12fps/real/lbc.mp4" data-movie data-caption="Lubricant" aria-label="Play lubricant clip">
+        <a href="assets/30fps/real/lbc.mp4" data-movie data-caption="Lubricant" aria-label="Play lubricant clip">
           <span class="frame trim"><img loading="lazy" src="assets/real/lbc.jpg" alt="" width="464" height="464"></span>
           Lubricant
         </a>
-        <a href="assets/12fps/real/cps.mp4" data-movie data-caption="Canister" aria-label="Play canister clip">
+        <a href="assets/30fps/real/cps.mp4" data-movie data-caption="Canister" aria-label="Play canister clip">
           <span class="frame"><img loading="lazy" src="assets/real/cps.jpg" alt="" width="464" height="464"></span>
           Canister
         </a>
@@ -343,6 +343,14 @@
     </div>
     <img alt="" hidden>
     <video playsinline controls hidden></video>
+    <div id="detail" hidden>
+      <canvas width="640" height="480" aria-labelledby="media-title"></canvas>
+      <div>
+        <button type="button" class="play-detail">Pause</button>
+        <input type="range" aria-label="Rotation time in seconds" min="0" max="6" step="any" value="0">
+        <button type="button" class="full-detail">Full screen</button>
+      </div>
+    </div>
   </dialog>
 </body>
 </html>

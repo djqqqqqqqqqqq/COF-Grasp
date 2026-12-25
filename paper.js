@@ -103,19 +103,12 @@ for (const [col,column] of hands.querySelectorAll('figure').entries()) {
       else tile.paused = !tile.paused;
       updateRotation();
     };
-    onIntent(button, () => tile.original);
-    button.onclick = () => {
-      const ready = hands.classList.contains('has-preview') || canvas.classList.contains('decoded');
-      const poster = ready && location.protocol !== 'file:' ? canvas.toDataURL('image/jpeg',.9)
-        : tile.original.replace(/\.mp4$/,'.jpg');
-      openViewer(tile.original,tile.title,true,true,poster);
-      player.currentTime = tile.time;
-    };
+    button.onclick = () => openViewer(gridURL,tile.title,true,'',tile);
   }
 }
 
 function gridPath(series,phase) {
-  return 'assets/grid12/'+series+'-'+phase+'.mp4';
+  return 'assets/grid30/'+series+'-'+phase+'.mp4';
 }
 function clipPath(series,hand,slot,phase) {
   const upright = uprightSlots.has([series,hand,slot].join('/'));
@@ -329,18 +322,11 @@ function galleryAssets() {
     for (const id of objects) list.push(gridPath(id,phase));
   }
   for (const phase of phases) for (const id of objects) list.push(previewPath(id,phase));
-  // Full-resolution, single-view movies are last unless the user points at a tile.
-  for (const phase of phases) for (const id of objects) {
-    for (const {button,row} of tiles) {
-      const hand = button.dataset.hand;
-      list.push(clipPath(id,hand,graspViews[id][hand][row],phase));
-    }
-  }
   return list;
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=5');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=6');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -428,15 +414,67 @@ if (!restricted) {
   }
 }
 
-function openViewer(url, title, isMovie, loop = false, poster = '') {
+// The viewer reads the same cached 30 fps movie. Its timeline is independent
+// so seeking a close-up never changes any paused angle in the grid.
+const detail = viewer.querySelector('#detail');
+const closeup = detail.querySelector('canvas').getContext('2d',{alpha:false});
+const seek = detail.querySelector('input');
+const playDetail = detail.querySelector('.play-detail');
+const fullDetail = detail.querySelector('.full-detail');
+let focusTile, frameRequest;
+function drawDetail() {
+  if (!focusTile || player.readyState<2) return;
+  const {width:w,height:h} = closeup.canvas;
+  closeup.drawImage(player,focusTile.col*w,focusTile.row*h,w,h,0,0,w,h);
+  seek.value = player.currentTime;
+}
+function nextFrame() {
+  if (!focusTile) return;
+  drawDetail();
+  frameRequest = player.requestVideoFrameCallback(nextFrame);
+}
+function toggleDetail() {
+  if (player.paused) player.play().catch(()=>playDetail.focus());
+  else player.pause();
+}
+playDetail.onclick = closeup.canvas.onclick = toggleDetail;
+player.onplay = player.onpause = () => {
+  playDetail.textContent = player.paused ? 'Play' : 'Pause';
+};
+player.onloadeddata = player.onseeked = drawDetail;
+seek.oninput = () => { player.currentTime = Number(seek.value); };
+fullDetail.hidden = !document.fullscreenEnabled;
+fullDetail.onclick = () => document.fullscreenElement ? document.exitFullscreen() : detail.requestFullscreen();
+detail.onfullscreenchange = () => {
+  fullDetail.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+};
+viewer.addEventListener('close', () => {
+  if (!focusTile) return;
+  player.cancelVideoFrameCallback(frameRequest);
+  focusTile = null;
+  detail.hidden = true;
+});
+
+function openViewer(url, title, isMovie, poster = '', tile = null) {
   viewer.querySelector('strong').textContent = title;
-  viewer.querySelector('a').href = url;
-  player.hidden = !isMovie;
+  const link = viewer.querySelector('a');
+  link.href = tile ? tile.original : url;
+  link.textContent = tile ? 'Original (12 fps) ↗' : 'Open file ↗';
+  player.hidden = !isMovie || !!tile;
   enlarged.hidden = isMovie;
+  detail.hidden = !tile;
+  focusTile = tile;
   if (isMovie) {
-    player.poster = poster;
-    player.loop = loop;
+    if (poster) player.poster = poster;
+    else player.removeAttribute('poster');
+    player.loop = !!tile;
+    player.muted = !!tile;
     player.src = url;
+    if (tile) {
+      closeup.drawImage(tile.canvas,0,0);
+      seek.value = player.currentTime = tile.time;
+      frameRequest = player.requestVideoFrameCallback(nextFrame);
+    }
   } else {
     enlarged.src = url;
     enlarged.alt = title;
@@ -444,7 +482,7 @@ function openViewer(url, title, isMovie, loop = false, poster = '') {
   demo.pause();
   viewer.showModal();
   updateRotation();
-  if (isMovie) player.play().catch(() => player.focus());
+  if (isMovie) player.play().catch(() => (tile ? playDetail : player).focus());
 }
 for (const link of document.querySelectorAll('[data-image], [data-movie]')) {
   if (link.hasAttribute('data-movie')) onIntent(link, () => link.getAttribute('href'));
@@ -452,7 +490,7 @@ for (const link of document.querySelectorAll('[data-image], [data-movie]')) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     const title = link.dataset.caption || link.querySelector('img').alt;
-    openViewer(link.href, title, link.hasAttribute('data-movie'), false, link.querySelector('img').src);
+    openViewer(link.href, title, link.hasAttribute('data-movie'), link.querySelector('img').src);
   };
 }
 

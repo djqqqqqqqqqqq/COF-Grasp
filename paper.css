@@ -199,7 +199,6 @@ dialog::backdrop {background: #000b}
 dialog img, dialog video {object-fit: contain; max-width: min(91vw,1680px); max-height: 79dvh; display: block; margin: auto}
 dialog img {width: min(91vw,1680px)}
 dialog video {aspect-ratio: 1; width: min(88vw,89dvh); background: #111}
-dialog video[src*="/grasps/"] {aspect-ratio: 4/3; width: min(91vw,104dvh); background: #fff}
 dialog video:is([src$="/real/spr.mp4"],[src$="/real/lbc.mp4"]) {
   width: min(88vw,79dvh); aspect-ratio: 1; clip-path: inset(0 .65% .65% 0)
 }
@@ -338,3 +337,13 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
   figure {break-inside: avoid}
   section {padding: 20px 0}
 }
+
+#detail {width: min(90vw,95dvh); background: white}
+#detail canvas {display: block; width: 100%; height: auto; cursor: pointer}
+#detail > div {display: flex; align-items: center; gap: 14px; margin: 0 auto; max-width: 96%}
+#detail input {flex: 1; min-width: 40px; accent-color: #383838}
+#detail button {height: 42px; font-size: 15px}
+.play-detail {min-width: 46px}
+#detail:fullscreen {display: grid; align-content: center; justify-items: center}
+#detail:fullscreen canvas {width: min(100vw,calc((100dvh - 42px) * 4 / 3))}
+#detail:fullscreen > div {width: min(92vw,960px)}
