@@ -5,11 +5,19 @@ function loadModels() {
   objectTab.removeEventListener('click',loadModels);
   document.removeEventListener('objects-ready',loadModels);
   const element = document.querySelector('#method-3 .model');
+  const chips = [...element.querySelectorAll('[data-bit]')];
+  const colored = new Set();
+  chips.forEach(b=>b.onclick=()=>{
+    const bit=b.dataset.bit;
+    if(colored.has(bit)) colored.delete(bit);
+    else colored.add(bit);
+    b.setAttribute('aria-pressed',String(colored.has(bit)));
+  });
   const data = document.createElement('script');
   element.setAttribute('aria-busy','true');
   data.onload = () => {
     element.removeAttribute('aria-busy');
-    setupModels();
+    setupModels(chips, colored);
   };
   data.onerror = () => {
     element.removeAttribute('aria-busy');
@@ -22,12 +30,11 @@ function loadModels() {
 objectTab.addEventListener('click',loadModels);
 document.addEventListener('objects-ready',loadModels);
 
-function setupModels() {
+function setupModels(chips, colored) {
   const panel = document.querySelector('#method-3');
   const surface = panel.querySelector('#geometry');
   const overlay = panel.querySelector('#arrows');
   const ctx = overlay.getContext('2d');
-  const chips = [...panel.querySelectorAll('[data-bit]')];
   const rotate = panel.querySelector('#spin');
   const resetView = panel.querySelector('#reset');
   const dirs = panel.querySelector('input');
@@ -92,7 +99,6 @@ function setupModels() {
   const uniforms={};
   for(const name of ['rot','fit','enabled','origin']) uniforms[name]=gl.getUniformLocation(program,name);
   const decode = (s,T)=>new T(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
-  const colored = new Set();
   const scene = surface.parentElement;
   const shadows = panel.querySelector('#shadows');
   const floor = shadows.getContext('2d');
@@ -427,13 +433,7 @@ function setupModels() {
   panel.addEventListener('keydown',event=>{
     if(event.key==='Escape' && model)choose(null,true);
   });
-  chips.forEach(b=>b.onclick=()=>{
-    const bit=b.dataset.bit;
-    if(colored.has(bit)) colored.delete(bit);
-    else colored.add(bit);
-    b.setAttribute('aria-pressed',String(colored.has(bit)));
-    draw();
-  });
+  chips.forEach(b=>b.addEventListener('click',draw));
   dirs.onchange=draw;
   rotate.onclick=()=>play(!running);
   resetView.onclick=()=>{play(false);reset()};
