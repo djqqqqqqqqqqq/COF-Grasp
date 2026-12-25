@@ -76,6 +76,7 @@
 }
 #cover .resources svg {width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round}
 #cover .resources a {color: #fff; background: #24262a; text-decoration: none}
+#cover .resources .star-link svg {fill: #ffce53; stroke: #ffce53}
 #cover .resources a:hover {background: #08090a}
 #cover .resources button:disabled {background: #f0f1f2; border-color: #e1e3e6; color: #858991; opacity: 1; cursor: not-allowed}
 #cover .resources small {font-size: .83em; font-weight: 400}
@@ -128,10 +129,14 @@
 }
 @media(max-width: 465px) {
   #cover .authors {grid-template-columns: repeat(2, max-content); column-gap: 18px}
-  #cover .resources {gap: 8px}
-  #cover .resources > * {min-width: 0; padding-inline: 11px; gap: 5px; font-size: 14px}
+}
+@media(max-width: 540px) {
+  #cover .resources {gap: 6px; flex-wrap: wrap}
+  #cover .resources > * {min-width: 0; padding-inline: clamp(6px, 2vw, 11px); gap: 4px; font-size: 14px; white-space: nowrap}
+  #cover .resources .star-link span span {display: none}
 }
 @media(max-width: 365px) {
   .chapters {grid-template-columns: repeat(2,1fr)}
   #cover .authors {max-width: 270px}
+  #cover .resources button svg {display: none}
 }
