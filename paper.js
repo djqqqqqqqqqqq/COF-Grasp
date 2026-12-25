@@ -301,13 +301,15 @@ function galleryAssets() {
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
   const phases = [...stages.querySelectorAll('button')].map(b => b.dataset.phase).reverse();
   const real = clips.map(video=>video.getAttribute('src'));
-  const list = [gridPath(objects[0],'final'),demo.getAttribute('src'),
-    'assets/objects.js','workspace/hand.js'];
+  const list = [gridPath(objects[0],'final')];
   // Interleave real clips with the default grid, before intermediate stages.
   for (const [i,id] of objects.entries()) {
     if (i) list.push(gridPath(id,'final'));
     if (real[i]) list.push(real[i]);
+    if (i === 2) list.push('assets/objects.js','workspace/hand.js');
   }
+  // Keep the 18 MB demo out of the initial burst. Playing it always takes priority.
+  list.push(demo.getAttribute('src'));
   for (const phase of phases.slice(1)) {
     for (const id of objects) list.push(gridPath(id,phase));
   }
@@ -336,17 +338,32 @@ async function warmGallery() {
   }
   const inventory = await request('inventory');
   if (!inventory) return;
-  if (!restricted) document.getElementById('finger-workspace').loading = 'eager';
+  const workspaceFrame = document.getElementById('finger-workspace');
+  const images = [...document.querySelectorAll('img[loading="lazy"]')].filter(img => !img.complete);
+  // Leave offscreen figures lazy until the first videos have started arriving.
+  function warmFigure() {
+    const image = images.shift();
+    if (image) {
+      image.fetchPriority = 'low';
+      image.loading = 'eager';
+    }
+  }
+  if (!restricted && inventory.includes('workspace/hand.js')) workspaceFrame.loading = 'eager';
   const cached = new Set(inventory);
   const assets = galleryAssets();
   const queue = assets.filter(path => !cached.has(path));
-  if (!queue.length) return;
+  if (!queue.length) {
+    if (!restricted) while (images.length) warmFigure();
+    return;
+  }
   const status = document.querySelector('#gallery-cache');
   const progress = status.querySelector('progress');
   const toggle = status.querySelector('button');
   const label = status.querySelector('span');
   let paused = restricted;
-  const parallel = navigator.connection?.effectiveType === '3g' ? 4 : 8;
+  const link = navigator.connection;
+  const slow = link?.effectiveType === '3g' || link?.downlink < 3 || link?.rtt > 180;
+  const parallel = slow ? 2 : link?.downlink >= 8 ? 6 : 4;
   let running = 0, failures = 0;
   progress.max = assets.length;
   progress.value = assets.length - queue.length;
@@ -358,7 +375,11 @@ async function warmGallery() {
   }
   function pump(urgent) {
     if (paused || !navigator.onLine) return;
-    while (queue.length && running < parallel + (urgent ? 1 : 0)) {
+    // Leave capacity for media the visitor is actually watching.
+    const watching = !demo.paused || (inView && (restoring || grid?.readyState < 3))
+      || (trialsVisible && clips.some(v => !v.paused && v.readyState < 3));
+    const limit = urgent ? Math.min(running + 1, parallel + 1) : watching ? 1 : parallel;
+    while (queue.length && running < limit) {
       const path = queue.shift();
       running++;
       request(path,path===urgent).then(saved => {
@@ -366,6 +387,10 @@ async function warmGallery() {
         if (saved) {
           progress.value++;
           failures = 0;
+          if (path === 'workspace/hand.js') workspaceFrame.loading = 'eager';
+          if (progress.value === progress.max) {
+            while (images.length) warmFigure();
+          } else if (!watching && progress.value >= 2) warmFigure();
         } else {
           queue.push(path);
           if (saved === false || ++failures >= 3) paused = true;
@@ -396,12 +421,6 @@ async function warmGallery() {
 }
 if (location.protocol !== 'file:' && window.isSecureContext && 'serviceWorker' in navigator) {
   warmGallery().catch(() => { document.querySelector('#gallery-cache').hidden = true; });
-}
-if (!restricted) {
-  for (const image of document.querySelectorAll('img[loading="lazy"]')) {
-    image.fetchPriority = 'low';
-    image.loading = 'eager';
-  }
 }
 
 // Each real-world trial keeps its own timeline and the visitor's pause choice.
