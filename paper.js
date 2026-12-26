@@ -879,9 +879,9 @@ async function warmGallery() {
       return defer(200);
     }
     const watching = !demo.paused || (inView && grid && !grid.paused) || !trialMovie.paused;
-    // The default has its own high-priority request. Start the first Final round
-    // during the bar, before the other panels and the remaining three stages.
-    const openingLimit = pendingFinals.size ? (slow ? (fetchingDefault ? 2 : 3) : 8) : 5;
+    // Submit the small Final byte ranges together. The browser schedules them at
+    // low priority, while the default has a separate high-priority transfer.
+    const openingLimit = pendingFinals.has(queue[0]) ? pendingFinals.size : fetchingDefault ? 1 : 5;
     const limit = entrance.isConnected ? openingLimit : watching ? 1 : parallel;
     while (queue.length && running < limit) {
       if (entrance.isConnected && !openingFiles.has(queue[0]) && !pendingFinals.has(queue[0])) return;
