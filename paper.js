@@ -777,7 +777,8 @@ async function primeFinals() {
   const {signal} = firstTransfer;
   const response = await fetch('assets/final-first-3dede6e7a973.bin',{signal,priority:'high'});
   const size = parts.reduce((n,[,length])=>n+length,0);
-  const declared = response.headers.get('Content-Length');
+  // Pages may gzip the pack. Only unencoded Content-Length measures MP4 bytes.
+  const declared = !response.headers.has('Content-Encoding') && response.headers.get('Content-Length');
   if (response.status!==200 || (declared && Number(declared)!==size)) {
     firstTransfer.abort();
     return;
