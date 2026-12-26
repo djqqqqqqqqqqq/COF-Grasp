@@ -386,15 +386,15 @@ body:has(#entrance[open]) :is(#method-3,#method-5)[hidden] {
 .arrival {width:min(310px,82vw); text-align:center; color:#15191f}
 .arrival strong {
   display:block; font-size:clamp(33px,5vw,43px); letter-spacing:-.04em;
-  line-height:1.18; margin-bottom:28px
+  line-height:1.18; margin-bottom:20px
 }
 .arrival strong span:nth-child(1) {color:#10b0ec}
 .arrival strong span:nth-child(2) {color:#f6c50b}
 .arrival strong span:nth-child(3) {color:#e24e5e}
-.arrival div {display:flex; justify-content:space-between; font-size:15px; color:#424c56}
-#prepared {display:flex; align-items:center; justify-content:flex-end; font-variant-numeric:tabular-nums; color:#535c67; min-width:6ch}
-/* Center the existing indicator until progress or a recovery action is available. */
-.arrival:has(#prepared:empty):has(> button[hidden]) :is(strong,#preparing) {visibility:hidden}
+.arrival div {display:flex; align-items:center; gap:10px; margin-bottom:20px; font-size:15px}
+#prepared {display:flex; align-items:center; justify-content:flex-end; font-variant-numeric:tabular-nums; color:#535c67; min-width:7ch}
+/* The title and bar share one visibility condition, including during a retry. */
+.arrival:not(:has(#prepared:not(:empty))) :is(strong,progress) {visibility:hidden}
 #prepared:empty {position:fixed; inset:0; justify-content:center; pointer-events:none}
 #prepared:empty::before {width:32px; height:32px}
 .arrival:has(button[type="button"]:not([hidden])) #prepared:empty {display:none}
@@ -403,10 +403,9 @@ body:has(#entrance[open]) :is(#method-3,#method-5)[hidden] {
   animation:initial-skip 0s 10s backwards
 }
 @keyframes initial-skip {from {clip-path:inset(50%)}}
-.arrival progress:not([value]) {visibility:hidden}
-.arrival progress {display:block; width:100%; height:5px; margin:10px 0 22px; accent-color:#10a7df;
-  appearance:none; border:0; border-radius:6px; overflow:hidden; background:#edf0f3}
-.arrival progress::-webkit-progress-bar {background:#edf0f3}
+.arrival progress {display:block; flex:1; min-width:0; height:6px; margin:0; accent-color:#10a7df;
+  appearance:none; border:0; border-radius:6px; overflow:hidden; background:#e1e6eb}
+.arrival progress::-webkit-progress-bar {background:#e1e6eb}
 .arrival progress::-webkit-progress-value {
   background:linear-gradient(90deg,#10b0ec 15%,#f6c50b 62%,#e24e5e);
   border-radius:6px

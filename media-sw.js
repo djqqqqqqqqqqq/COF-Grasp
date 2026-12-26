@@ -176,7 +176,7 @@ function getAsset(path,client,background=false,seconds=6,progress) {
     const cache = await caches.open(store);
     const hit = await cache.match(url);
     if (hit) return {response:hit,saved:true};
-    const options = {priority:item.foreground?'high':'low',signal:controller.signal};
+    const options = {priority:(item.foreground || progress)?'high':'low',signal:controller.signal};
     const ends = grids.test(path) && gridEnds[path.split('/').pop()];
     const asset = ends ? await gridResponse(cache,url,ends,seconds,options) :
       {response:await fetch(url,options)};
@@ -208,14 +208,25 @@ function getAsset(path,client,background=false,seconds=6,progress) {
     asset.saved = cache.put(destination,copy).then(async()=>{
       if (ends && !asset.seconds) await cache.delete(url+prefixSuffix);
       return true;
-    },()=>false);
+    },error=>{
+      // The consumer can still read the untouched response if storage is full.
+      if (progress) {
+        if (error.name!=='QuotaExceededError') return null;
+        item.quota=true;
+      }
+      return false;
+    });
     return asset;
   })();
   pending.set(key,item);
   const release = () => {
     if (pending.get(key)===item) pending.delete(key);
   };
-  item.task.then(asset=>asset.saved).then(release,release);
+  item.task.then(asset=>asset.saved).then(()=>{
+    // Only bridge the immediate handoff to prepare(). Never retain network failures.
+    if (item.quota && !controller.signal.aborted) setTimeout(release,5000);
+    else release();
+  },release);
   return item;
 }
 

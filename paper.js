@@ -25,15 +25,28 @@ function watchPlayback(video) {
 }
 watchPlayback(demo);
 
+// A failed initial request for a single icon or legend must not strand the whole page.
+async function decodeOpeningImage(image) {
+  try {
+    await image.decode();
+  } catch (error) {
+    if (image.naturalWidth || location.protocol==='file:') throw error;
+    const url = new URL(image.src);
+    url.searchParams.set('retry','1');
+    image.src=url.href;
+    await image.decode();
+  }
+}
 const demoCover = document.querySelector('.film .still');
 const fullCover = new Image();
+fullCover.className = demoCover.className;
+fullCover.alt = '';
 fullCover.src = demo.poster;
 const coverReady = Promise.all([
-  fullCover.decode().then(()=>{ demoCover.src=fullCover.src; }),
-  document.querySelector('#cover h1 img').decode(),
-  ...Array.from(document.querySelectorAll('.legend img'), image=>image.decode())
+  decodeOpeningImage(fullCover).then(()=>demoCover.replaceWith(fullCover)),
+  ...Array.from(document.querySelectorAll('#cover h1 img,.legend img'),decodeOpeningImage)
 ]).then(()=>true,()=>false);
-demo.addEventListener('playing',()=>demoCover.remove(),{once:true});
+demo.addEventListener('playing',()=>{ demoCover.remove(); fullCover.remove(); },{once:true});
 
 function syncBuffer() {
   if (!manifestReady) return;
@@ -160,7 +173,8 @@ function loadFigure(image, visible) {
   box.setAttribute('aria-busy','true');
   image.fetchPriority = visible ? 'high' : 'low';
   image.src = image.dataset.src;
-  return image.decode().then(() => {
+  const decoded = image.closest('.no-webgl') ? decodeOpeningImage(image) : image.decode();
+  return decoded.then(() => {
     box.querySelector('.still')?.remove();
   }).finally(() => box.removeAttribute('aria-busy'));
 }
@@ -518,9 +532,12 @@ function enterPage() {
 }
 function skipOnEscape(event) {
   if (event.key === 'Escape') enterPage();
-  if (event.key === 'Tab' && retryOpening.hidden) {
+  if (event.key === 'Tab') {
     event.preventDefault();
-    entrance.querySelector('button[type="submit"]').focus();
+    const skip = entrance.querySelector('button[type="submit"]');
+    const toRetry = !retryOpening.hidden && !retryOpening.disabled &&
+      (document.activeElement===skip || (!entrance.contains(document.activeElement) && !event.shiftKey));
+    (toRetry ? retryOpening : skip).focus();
   }
 }
 function allowRetryIfStalled() {
@@ -549,7 +566,7 @@ if (restricted || !entrance.open || !navigator.onLine || location.protocol==='fi
         }
       }));
     }
-    location.reload();
+    if (entrance.isConnected && entrance.open) location.reload();
   };
   document.addEventListener('keydown',skipOnEscape);
   allowRetryIfStalled();
@@ -616,10 +633,10 @@ function readyForEntry(path) {
   noteBytes(path,openingBytes[path]);
   if (!frame) frame=requestAnimationFrame(paintProgress);
 }
-function openingFailed() {
+function openingFailed(reason) {
   if (!entrance.isConnected) return;
+  console.warn('COF-Grasp loading failed',reason);
   retryOpening.hidden=false;
-  document.getElementById('preparing').textContent='Some media unavailable';
 }
 function firstFrame(video) {
   if (video.error) return Promise.reject(video.error);
@@ -645,7 +662,7 @@ const workspaceReady = new Promise(resolve=>{
 });
 async function prepare(path) {
   if (cached.has(path)) noteBytes(path,openingBytes[path]);
-  if (stageSheets.has(path) && await prepareAtlas(path)===false) return openingFailed();
+  if (stageSheets.has(path) && await prepareAtlas(path)===false) return openingFailed(path);
   if (figureFiles.has(path)) await loadFigure(figureFiles.get(path),false);
   if (path===trialFile) {
     loadTrials();
@@ -657,7 +674,7 @@ async function prepare(path) {
   }
   if (path===panels[1]) {
     document.dispatchEvent(new Event('objects-ready'));
-    if (!await modelReady) return openingFailed();
+    if (!await modelReady) return openingFailed(path);
   }
   if (path===gridURL && !restricted) {
     if (!grid) loadGrid();
@@ -667,11 +684,11 @@ async function prepare(path) {
 }
 if (entrance.isConnected) {
   Promise.all([coverReady,loadFigure(document.querySelector('.no-webgl img[data-src]'),false)])
-    .then(([ok])=>ok ? readyForEntry('cover') : openingFailed(),openingFailed);
+    .then(([ok])=>ok ? readyForEntry('cover') : openingFailed('cover'),openingFailed);
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=13');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=14');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -695,6 +712,7 @@ async function warmGallery() {
   inventory.forEach(path => {if (!path.endsWith('?prefix')) cached.add(path)});
   const assets = galleryAssets();
   const queue = assets.filter(path => !cached.has(path));
+  const retried = new Set();
   const through = new Map();
   let round = 1;
   for (const path of openingFiles) {
@@ -758,7 +776,7 @@ async function warmGallery() {
     while (!queue.length && !running && round<6) {
       round++;
       for (const path of assets) {
-        if (!cached.has(path) && (through.get(path)||0)<round) queue.push(path);
+        if (!openingFiles.has(path) && !cached.has(path) && (through.get(path)||0)<round) queue.push(path);
       }
     }
     if (!queue.length) return refresh();
@@ -780,14 +798,19 @@ async function warmGallery() {
           cached.add(path);
           failures = 0;
           prepare(path).catch(openingFailed);
+        } else if (saved === 'interrupted') {
+          queue.unshift(path);
+        } else if (openingFiles.has(path)) {
+          // A failed cache write needn't block actual image, model or video readiness.
+          if (saved === false) prepare(path).catch(openingFailed);
+          else if (!retried.has(path)) {
+            // Background clips cannot run until entry, so never retry behind them.
+            retried.add(path);
+            queue.unshift(path);
+          } else openingFailed(path);
         } else {
-          if (saved === 'interrupted') queue.unshift(path);
-          else {
-            queue.push(path);
-            if (openingFiles.has(path)) openingFailed();
-          }
-          if (saved !== 'interrupted' && (saved === false || ++failures >= 3)) paused = true;
-          if (paused) openingFailed();
+          queue.push(path);
+          if (saved === false || ++failures >= 3) paused = true;
         }
         pump();
         refresh();

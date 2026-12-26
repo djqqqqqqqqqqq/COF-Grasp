@@ -8,20 +8,19 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; object-src 'none'; connect-src 'self'; media-src 'self' file: blob:; base-uri 'none'; form-action 'none'">
   <title>COF-Grasp Project Page · Shanghai Jiao Tong University</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="paper.css?v=14">
+  <link rel="stylesheet" href="paper.css?v=15">
   <link rel="stylesheet" href="cover.css?v=4">
   <link rel="preload" as="image" fetchpriority="high" href="assets/demo-title.jpg">
   <script defer src="assets/grasp-views.js"></script>
   <script defer src="objects.js?v=6" data-src="assets/objects.js?v=2"></script>
-  <script defer src="paper.js?v=21"></script>
+  <script defer src="paper.js?v=22"></script>
   <script defer id="hls-player" src="assets/vendor/hls.light-1.7.5.min.js"></script>
 </head>
 <body id="top">
-  <dialog id="entrance" open aria-labelledby="preparing">
+  <dialog id="entrance" open aria-label="Loading COF-Grasp">
     <form class="arrival" method="dialog">
       <strong aria-hidden="true"><span>C</span><span>O</span><span>F</span>-Grasp</strong>
-      <div><span id="preparing">Preparing figures and videos</span><span id="prepared"></span></div>
-      <progress aria-labelledby="preparing"></progress>
+      <div><progress aria-label="Page loading progress"></progress><span id="prepared"></span></div>
       <button type="button" hidden>Retry</button>
       <button type="submit">Open now <span aria-hidden="true">→</span></button>
     </form>
