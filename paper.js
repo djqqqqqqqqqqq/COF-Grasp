@@ -549,9 +549,11 @@ const warmFiles = [...openingFiles].filter(path=>!loadDefault || path!==defaultG
 const defaultReady = () => !loadDefault || finished.has(defaultGrid);
 const pendingFinals = new Set(canCache && loadDefault && !restricted ? finalClips : []);
 const finalCount = pendingFinals.size;
+let firstTransfer = new AbortController();
 let startBackground, entryTimer;
 function enterPage() {
   if (!entrance.isConnected) return;
+  firstTransfer?.abort();
   clearTimeout(entryTimer);
   document.removeEventListener('keydown',skipOnEscape);
   entrance.remove();
@@ -762,6 +764,52 @@ if (entrance.isConnected) {
     .then(([ok])=>ok ? readyForEntry('cover') : openingFailed('cover'),openingFailed);
 }
 
+// On first visit, avoid one network round trip per object. Write each MP4
+// prefix as it arrives, using exactly the keys and offsets used for playback.
+async function primeFinals() {
+  if (!finalCount || !entrance.isConnected || document.hidden) return;
+  const cache = await caches.open('cof-grasp-media-v1');
+  const existing = new Set((await cache.keys()).map(key=>key.url));
+  const parts = Object.entries({"O05": 53822, "O08": 60716, "O07": 59946, "O02": 64958, "O09": 61629, "O10": 53451, "O01": 62089, "O06": 58024, "O12": 58496, "O04": 56145, "O03": 60977, "O11": 58973, "O15": 53814, "O20": 57218, "O14": 60579, "O21": 56443, "O18": 50197, "O19": 52400, "O17": 53733, "O22": 57881, "O16": 52567});
+  const keys = parts.map(([id])=>new URL(gridPath(id,'final'),document.baseURI).href);
+  // A returning visitor only needs the missing ranges, never the whole pack.
+  if (keys.some(url=>existing.has(url) || existing.has(url+'?prefix'))) return;
+  const {signal} = firstTransfer;
+  const response = await fetch('assets/final-first-3dede6e7a973.bin',{signal,priority:'high'});
+  const size = parts.reduce((n,[,length])=>n+length,0);
+  const declared = response.headers.get('Content-Length');
+  if (response.status!==200 || (declared && Number(declared)!==size)) {
+    firstTransfer.abort();
+    return;
+  }
+  const bytes = new Uint8Array(size);
+  const reader = response.body.getReader();
+  let received=0, start=0, i=0;
+  for (;;) {
+    const {value,done} = await reader.read();
+    if (done) break;
+    bytes.set(value,received);
+    received+=value.length;
+    while (i<parts.length && received>=start+parts[i][1]) {
+      signal.throwIfAborted();
+      const [id,length]=parts[i], end=start+length;
+      if (String.fromCharCode(...bytes.subarray(start+4,start+8))!=='ftyp') throw new Error('Invalid MP4 prefix');
+      const key=keys[i];
+      if (!await cache.match(key) && !await cache.match(key+'?prefix')) {
+        await cache.put(key+'?prefix',new Response(bytes.subarray(start,end),{
+          headers:{'Content-Type':'video/mp4','Content-Length':String(length)}
+        }));
+      }
+      pendingFinals.delete(gridPath(id,'final'));
+      start=end;
+      i++;
+    }
+  }
+}
+// Start alongside worker registration. On interruption the regular scheduler
+// resumes from the committed inventory, including partially received packs.
+const firstSeconds = primeFinals().catch(()=>firstTransfer.abort()).finally(()=>{firstTransfer=null});
+document.addEventListener('visibilitychange',()=>firstTransfer?.abort(),{once:true});
 async function warmGallery() {
   const installed = await navigator.serviceWorker.register('./media-sw.js?v=17');
   const next = installed.installing || installed.waiting;
@@ -790,14 +838,16 @@ async function warmGallery() {
       registration.active.postMessage(path,[port2]);
     });
   }
+  await firstSeconds;
   const inventory = await request('inventory');
   if (!inventory) throw new Error('Cache unavailable');
   inventory.forEach(path => {if (!path.endsWith('?prefix')) cached.add(path)});
   // Prefixes are committed by the worker only after checking the exact byte range.
   const assets = galleryAssets();
   const queue = assets.filter(path => {
-    const ready=cached.has(path) || (pendingFinals.has(path) && inventory.includes(path+'?prefix'));
+    const ready=cached.has(path) || (finalClips.includes(path) && inventory.includes(path+'?prefix'));
     if (ready) pendingFinals.delete(path);
+    else if (finalCount && finalClips.includes(path)) pendingFinals.add(path);
     return !ready;
   });
   const retried = new Set();
