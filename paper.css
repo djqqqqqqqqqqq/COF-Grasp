@@ -341,7 +341,7 @@ body:has(#entrance[open]) :is(#method-3,#method-5)[hidden] {
   backdrop-filter:blur(9px) saturate(135%);
   box-shadow:inset 0 1px 2px #fffc,0 0 0 1px #21385019,0 4px 14px #16325118
 }
-.load-indicator::before, #gallery-cache button::before {
+.load-indicator::before, #gallery-cache button::before, #prepared:empty::before {
   content:""; width:18px; height:18px; border-radius:50%;
   background:conic-gradient(#11abed 28%,#fff0 29% 33%,#f7bb13 34% 61%,#fff0 62% 66%,#e74c59 67% 94%,#fff0 95%);
   mask:radial-gradient(closest-side,transparent 60%,black 70%);
@@ -367,7 +367,7 @@ body:has(#entrance[open]) :is(#method-3,#method-5)[hidden] {
 .film[aria-busy="true"] .start span {opacity:0}
 @media (prefers-reduced-motion:reduce) {
   .load-indicator {animation-duration:0s}
-  .load-indicator::before, #gallery-cache button::before {animation:none}
+  .load-indicator::before, #gallery-cache button::before, #prepared:empty::before {animation:none}
 }
 @media (prefers-reduced-motion:no-preference) {
   .progressive:not(:has(> .still)) > img {animation:reveal-video 130ms ease-out}
@@ -391,9 +391,10 @@ body:has(#entrance[open]) :is(#method-3,#method-5)[hidden] {
 .arrival strong span:nth-child(2) {color:#f6c50b}
 .arrival strong span:nth-child(3) {color:#e24e5e}
 .arrival div {display:flex; justify-content:space-between; font-size:15px; color:#424c56}
-#prepared {font-variant-numeric:tabular-nums; color:#535c67; min-width:6ch; text-align:right}
+#prepared {display:flex; align-items:center; justify-content:flex-end; font-variant-numeric:tabular-nums; color:#535c67; min-width:6ch}
+.arrival progress:not([value]) {visibility:hidden}
 .arrival progress {display:block; width:100%; height:5px; margin:10px 0 22px; accent-color:#10a7df;
-  border:0; border-radius:6px; overflow:hidden; background:#edf0f3}
+  appearance:none; border:0; border-radius:6px; overflow:hidden; background:#edf0f3}
 .arrival progress::-webkit-progress-bar {background:#edf0f3}
 .arrival progress::-webkit-progress-value {
   background:linear-gradient(90deg,#10b0ec 15%,#f6c50b 62%,#e24e5e);

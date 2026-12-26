@@ -7,15 +7,15 @@ const grids = /^assets\/grid30\/O\d\d-(?:init|stage[12]|final)\.mp4$/;
 const gallery = /^assets\/(?:edge01|iris|upright)\/grasps\/O\d\d\/(?:linkerhand|shadowhand|allegrohand)\/0[123]\/(?:init|stage[12]|final)\.mp4$/;
 const atlas = /^assets\/previews-(?:init|stage[12]|final)\.webp$/;
 const sheet = /^assets\/grid\/O\d\d-(?:init|stage[12]|final)\.webp$/;
-const figure = /^assets\/(?:figures\/(?:pipeline|s2k|qualitative|real-rr|baseline)|ablation\/[a-d])\.webp$/;
+const figure = /^assets\/(?:figures\/(?:pipeline|s2k|qualitative|real-rr|baseline)(?:-web)?|ablation\/[a-d])\.webp$/;
 const demo = 'assets/demo-30fps.mp4';
 const segment = /^assets\/demo-parts\/(?:init\.mp4|\d{2}\.m4s)$/;
-const real = /^assets\/30fps\/real\/[a-z]+\.mp4$/;
+const real = /^assets\/30fps\/real\/(?:[a-z]+|tactile480)\.mp4$/;
 function movie(path) {
   return grids.test(path) || gallery.test(path) || path === demo || real.test(path);
 }
 function allowed(path) {
-  return path === 'assets/objects.js?v=2' || path === 'workspace/hand.js' ||
+  return path === 'assets/objects.js?v=2' || path === 'workspace/hand.js' || path === 'workspace/hand-lite.js' ||
     movie(path) || atlas.test(path) || sheet.test(path) || segment.test(path) || figure.test(path);
 }
 self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
@@ -161,7 +161,7 @@ async function gridResponse(cache, url, ends, seconds, options) {
 
 // A current selection always uses the complete URL. Short prefixes have
 // separate keys and never masquerade as complete videos in Cache Storage.
-function getAsset(path,client,background=false,seconds=6) {
+function getAsset(path,client,background=false,seconds=6,progress) {
   const key = seconds<6 ? path+prefixSuffix : path;
   const current = pending.get(path) || pending.get(key);
   if (current) {
@@ -182,7 +182,30 @@ function getAsset(path,client,background=false,seconds=6) {
       {response:await fetch(url,options)};
     if (asset.saved) return asset;
     const destination = asset.seconds ? url+prefixSuffix : url;
-    asset.saved = asset.response.status===200 && cache.put(destination,asset.response.clone()).then(async()=>{
+    if (asset.response.status!==200) return asset;
+    let copy = asset.response.clone();
+    if (progress && copy.body) {
+      // Observe the stream being cached. Fetch has already decoded gzip.
+      const headers = new Headers(copy.headers);
+      if (headers.has('Content-Encoding')) {
+        headers.delete('Content-Encoding');
+        headers.delete('Content-Length');
+      }
+      let loaded=0, last=0;
+      const stream = copy.body.pipeThrough(new TransformStream({
+        transform(chunk,controller) {
+          controller.enqueue(chunk);
+          loaded+=chunk.byteLength;
+          const now=performance.now();
+          if (now-last>=50 || loaded===chunk.byteLength) {
+            last=now;
+            progress({loaded});
+          }
+        }
+      }));
+      copy=new Response(stream,{headers});
+    }
+    asset.saved = cache.put(destination,copy).then(async()=>{
       if (ends && !asset.seconds) await cache.delete(url+prefixSuffix);
       return true;
     },()=>false);
@@ -262,11 +285,11 @@ self.addEventListener('message', event => {
       const keys = await (await caches.open(store)).keys();
       reply(keys.map(key => key.url.slice(scope.length)));
     } else {
-      const path = typeof data === 'string' ? data : data?.grid || data?.ahead;
+      const path = typeof data === 'string' ? data : data?.grid || data?.opening || data?.ahead;
       const seconds = data?.grid ? data.seconds : 6;
       if (data?.grid && (!grids.test(path) || !Number.isInteger(seconds) || seconds<1 || seconds>6)) return reply(null);
       if (typeof path !== 'string' || !allowed(path)) return reply(null);
-      const {task,controller} = getAsset(path,source.id,!data?.ahead,seconds);
+      const {task,controller} = getAsset(path,source.id,!data?.ahead,seconds,data?.opening ? reply : null);
       const signal = controller.signal;
       try {
         const {response, saved, seconds:through} = await task;

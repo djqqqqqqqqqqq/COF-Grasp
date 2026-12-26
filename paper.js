@@ -37,7 +37,7 @@ demo.addEventListener('playing',()=>demoCover.remove(),{once:true});
 
 function syncBuffer() {
   if (!manifestReady) return;
-  if (!onScreen || (started ? demo.paused : limitedData)) stream.pauseBuffering();
+  if (!onScreen || (started ? demo.paused : limitedData || document.getElementById('entrance')?.open)) stream.pauseBuffering();
   else if (!stream.loadingEnabled) stream.startLoad(requestedTime);
   else stream.resumeBuffering();
 }
@@ -488,7 +488,7 @@ document.querySelector('[aria-controls="method-5"]').addEventListener('click',lo
 workspaceFrame.addEventListener('load', () => {
   if (workspaceFrame.hasAttribute('src')) workspaceFrame.setAttribute('data-loaded','');
 });
-const panels = ['workspace/hand.js','assets/objects.js?v=2'];
+const panels = ['workspace/hand-lite.js','assets/objects.js?v=2'];
 const trialFile = trialMovie.dataset.src;
 const figureFiles = new Map(figures.filter(img=>!img.closest('.no-webgl')).map(img=>[img.dataset.src,img]));
 // Start the composite alongside the default gallery and the two interactive panels.
@@ -513,6 +513,7 @@ function enterPage() {
   clearTimeout(retryTimer);
   document.removeEventListener('keydown',skipOnEscape);
   entrance.remove();
+  syncBuffer();
   startBackground?.();
 }
 function skipOnEscape(event) {
@@ -532,15 +533,19 @@ if (restricted || !entrance.open || !navigator.onLine || location.protocol==='fi
   entrance.addEventListener('close',enterPage);
   retryOpening.onclick = async () => {
     retryOpening.disabled=true;
-    // A 200 response can be cached before the browser detects invalid image data.
-    // Refresh only broken originals on explicit retry, retaining working media.
-    const broken = figures.filter(img=>img.hasAttribute('src') && img.complete && !img.naturalWidth);
-    if (broken.length && window.caches) {
-      await Promise.allSettled(broken.map(async img=>{
-        const response = await fetch(img.dataset.src+'?retry', {cache:'reload'});
+    // A 200 response may be cached before decoding fails. Keep completed
+    // assets on explicit retry, including all previously warmed gallery clips.
+    const broken = new Set(figures.filter(img=>img.hasAttribute('src') && img.complete && !img.naturalWidth)
+      .map(img=>img.dataset.src));
+    for (const path of openingFiles) {
+      if (cached.has(path) && !finished.has(path)) broken.add(path);
+    }
+    if (broken.size && window.caches) {
+      await Promise.allSettled([...broken].map(async path=>{
+        const response = await fetch(path+(path.includes('?')?'&':'?')+'retry', {cache:'reload'});
         if (response.ok) {
           const cache = await caches.open('cof-grasp-media-v1');
-          await cache.put(img.dataset.src,response);
+          await cache.put(path,response);
         }
       }));
     }
@@ -550,18 +555,66 @@ if (restricted || !entrance.open || !navigator.onLine || location.protocol==='fi
   allowRetryIfStalled();
 }
 
-// Count finished work, including rendering, instead of time or HTTP headers.
+// Count decoded file bytes, independent of HTTP compression. Reserve the
+// last part of each task for its image, interactive view or video first frame.
 const finished = new Set();
+const openingBytes = {
+  "assets/grid30/O13-final.mp4": 610660,
+  "workspace/hand-lite.js": 695998,
+  "assets/objects.js?v=2": 3743524,
+  "assets/30fps/real/tactile480.mp4": 3827892,
+  "assets/previews-final.webp": 170164,
+  "assets/previews-init.webp": 211226,
+  "assets/previews-stage1.webp": 178104,
+  "assets/previews-stage2.webp": 167964,
+  "assets/figures/baseline-web.webp": 159520,
+  "assets/figures/pipeline-web.webp": 207904,
+  "assets/figures/qualitative-web.webp": 206338,
+  "assets/figures/real-rr-web.webp": 209318,
+  "assets/figures/s2k-web.webp": 52672,
+  "assets/ablation/a.webp": 44880,
+  "assets/ablation/b.webp": 36650,
+  "assets/ablation/c.webp": 76972,
+  "assets/ablation/d.webp": 82354
+};
+const received = new Map();
+const totalBytes = [...openingFiles].reduce((n,path)=>n+openingBytes[path],0);
 openingProgress.max = openingFiles.size + 1;
+let loadedBytes=0, shown=0, frame=0, lastPaint=0;
+function paintProgress(now) {
+  frame=0;
+  if (!entrance.isConnected) return;
+  const complete=finished.size===openingProgress.max;
+  const target=complete ? 1 : .9*loadedBytes/totalBytes + .1*finished.size/openingProgress.max;
+  const dt=Math.min(64,now-lastPaint);
+  lastPaint=now;
+  // Smooth only between actual reports. Never advance while the network stalls.
+  if (motion.matches || target-shown<.00005) shown=target;
+  else if (complete) shown=Math.min(1,shown+dt/130);
+  else shown+=(target-shown)*(1-Math.exp(-dt/170));
+  if (shown>=.0001) {
+    openingProgress.value=shown*openingProgress.max;
+    prepared.textContent=(100*shown).toFixed(2)+'%';
+  }
+  if (complete && shown===1) requestAnimationFrame(enterPage);
+  else if (target>shown) frame=requestAnimationFrame(paintProgress);
+}
+function noteBytes(path,count) {
+  if (!entrance.isConnected || !openingFiles.has(path)) return;
+  const previous=received.get(path)||0;
+  const loaded=Math.min(count,openingBytes[path]);
+  if (loaded<=previous) return;
+  loadedBytes+=loaded-previous;
+  received.set(path,loaded);
+  allowRetryIfStalled();
+  if (!frame) frame=requestAnimationFrame(paintProgress);
+}
 function readyForEntry(path) {
   if (!entrance.isConnected) return;
   allowRetryIfStalled();
   finished.add(path);
-  openingProgress.value = finished.size;
-  prepared.textContent = (100*openingProgress.position).toFixed(2)+'%';
-  if (openingProgress.position === 1) {
-    requestAnimationFrame(()=>requestAnimationFrame(enterPage));
-  }
+  noteBytes(path,openingBytes[path]);
+  if (!frame) frame=requestAnimationFrame(paintProgress);
 }
 function openingFailed() {
   if (!entrance.isConnected) return;
@@ -591,6 +644,7 @@ const workspaceReady = new Promise(resolve=>{
   });
 });
 async function prepare(path) {
+  if (cached.has(path)) noteBytes(path,openingBytes[path]);
   if (stageSheets.has(path) && await prepareAtlas(path)===false) return openingFailed();
   if (figureFiles.has(path)) await loadFigure(figureFiles.get(path),false);
   if (path===trialFile) {
@@ -605,7 +659,7 @@ async function prepare(path) {
     document.dispatchEvent(new Event('objects-ready'));
     if (!await modelReady) return openingFailed();
   }
-  if (path===gridURL && eagerGrid) {
+  if (path===gridURL && !restricted) {
     if (!grid) loadGrid();
     await firstFrame(grid);
   }
@@ -617,7 +671,7 @@ if (entrance.isConnected) {
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=12');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=13');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -629,6 +683,7 @@ async function warmGallery() {
     return new Promise(resolve => {
       const {port1,port2} = new MessageChannel();
       port1.onmessage = ({data}) => {
+        if (typeof data?.loaded==='number') return noteBytes(path.opening,data.loaded);
         port1.close();
         resolve(data);
       };
@@ -709,13 +764,14 @@ async function warmGallery() {
     if (!queue.length) return refresh();
     if (buffering()) return defer(250);
     const watching = !demo.paused || (inView && grid && !grid.paused) || !trialMovie.paused;
-    const limit = watching ? 1 : parallel;
+    const limit = entrance.isConnected ? 5 : watching ? 1 : parallel;
     while (queue.length && running < limit) {
       if (entrance.isConnected && !openingFiles.has(queue[0])) return;
       const path = queue.shift();
       running++;
       const partial = round<6 && !openingFiles.has(path) && path!==gridURL;
-      request(partial ? {grid:path,seconds:round} : path).then(saved => {
+      const message=entrance.isConnected ? {opening:path} : partial ? {grid:path,seconds:round} : path;
+      request(message).then(saved => {
         running--;
         if (typeof saved==='number') {
           through.set(path,saved);
@@ -794,7 +850,7 @@ const trialTiles = [...trialMovie.parentElement.querySelectorAll('.frame')].map(
   const tile = {
     canvas, button, ctx:canvas.getContext('2d',{alpha:false}), cover:frame.querySelector('.still'),
     label:button.getAttribute('aria-label').slice(5), paused:restricted || motion.matches,
-    x:(i%5)*720, y:Math.floor(i/5)*720
+    col:i%5, row:Math.floor(i/5)
   };
   button.hidden = !canDrawFrames;
   button.onclick = () => {
@@ -834,11 +890,12 @@ function syncTrials() {
 }
 function drawTrials() {
   if (trialsVisible && !document.hidden && trialMovie.readyState>=2) {
-    const side = Math.min(720,Math.ceil(trialTiles[0].canvas.clientWidth*devicePixelRatio));
+    const tileSize = trialMovie.videoWidth/5;
+    const side = Math.min(tileSize,Math.ceil(trialTiles[0].canvas.clientWidth*devicePixelRatio));
     for (const t of trialTiles) {
       if (t.paused || !side) continue;
       if (t.canvas.width!==side) t.canvas.height=t.canvas.width=side;
-      t.ctx.drawImage(trialMovie,t.x,t.y,720,720,0,0,side,side);
+      t.ctx.drawImage(trialMovie,t.col*tileSize,t.row*tileSize,tileSize,tileSize,0,0,side,side);
       if (t.cover) {
         t.cover.remove();
         t.cover=null;
