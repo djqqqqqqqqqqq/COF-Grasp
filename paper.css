@@ -377,6 +377,7 @@ body:has(#entrance[open]) :is(#method-3,#method-5)[hidden] {
 #entrance {display:none}
 @media screen and (scripting:enabled) {
   html:has(#entrance[open]) {overflow:hidden; scrollbar-gutter:stable}
+  html:has(#entrance[open] #prepared:empty) {scrollbar-gutter:auto}
   #entrance[open] {
     position:fixed; inset:0; z-index:10; display:grid; place-items:center;
     width:100%; height:100%; margin:0; border:0; padding:0; background:#fff
@@ -392,6 +393,16 @@ body:has(#entrance[open]) :is(#method-3,#method-5)[hidden] {
 .arrival strong span:nth-child(3) {color:#e24e5e}
 .arrival div {display:flex; justify-content:space-between; font-size:15px; color:#424c56}
 #prepared {display:flex; align-items:center; justify-content:flex-end; font-variant-numeric:tabular-nums; color:#535c67; min-width:6ch}
+/* Center the existing indicator until progress or a recovery action is available. */
+.arrival:has(#prepared:empty):has(> button[hidden]) :is(strong,#preparing) {visibility:hidden}
+#prepared:empty {position:fixed; inset:0; justify-content:center; pointer-events:none}
+#prepared:empty::before {width:32px; height:32px}
+.arrival:has(button[type="button"]:not([hidden])) #prepared:empty {display:none}
+/* Keep keyboard access and let the native skip action surface if scripts stall. */
+.arrival:has(#prepared:empty):has(> button[hidden]) button[type="submit"]:not(:focus-visible) {
+  animation:initial-skip 0s 10s backwards
+}
+@keyframes initial-skip {from {clip-path:inset(50%)}}
 .arrival progress:not([value]) {visibility:hidden}
 .arrival progress {display:block; width:100%; height:5px; margin:10px 0 22px; accent-color:#10a7df;
   appearance:none; border:0; border-radius:6px; overflow:hidden; background:#edf0f3}
