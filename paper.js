@@ -617,7 +617,7 @@ if (entrance.isConnected) {
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=11');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=12');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -637,9 +637,11 @@ async function warmGallery() {
   }
   const inventory = await request('inventory');
   if (!inventory) throw new Error('Cache unavailable');
-  inventory.forEach(path => cached.add(path));
+  inventory.forEach(path => {if (!path.endsWith('?prefix')) cached.add(path)});
   const assets = galleryAssets();
   const queue = assets.filter(path => !cached.has(path));
+  const through = new Map();
+  let round = 1;
   for (const path of openingFiles) {
     if (cached.has(path) && (!restricted || stageSheets.has(path))) prepare(path).catch(openingFailed);
   }
@@ -695,7 +697,16 @@ async function warmGallery() {
     defer(450);
   };
   function pump() {
-    if (timer || paused || document.hidden || !navigator.onLine || !queue.length) return;
+    if (timer || paused || document.hidden || !navigator.onLine) return;
+    // Advance only when the current round has finished, including in-flight
+    // transfers. A click still bypasses this queue and requests the tail.
+    while (!queue.length && !running && round<6) {
+      round++;
+      for (const path of assets) {
+        if (!cached.has(path) && (through.get(path)||0)<round) queue.push(path);
+      }
+    }
+    if (!queue.length) return refresh();
     if (buffering()) return defer(250);
     const watching = !demo.paused || (inView && grid && !grid.paused) || !trialMovie.paused;
     const limit = watching ? 1 : parallel;
@@ -703,9 +714,13 @@ async function warmGallery() {
       if (entrance.isConnected && !openingFiles.has(queue[0])) return;
       const path = queue.shift();
       running++;
-      request(path).then(saved => {
+      const partial = round<6 && !openingFiles.has(path) && path!==gridURL;
+      request(partial ? {grid:path,seconds:round} : path).then(saved => {
         running--;
-        if (saved === true) {
+        if (typeof saved==='number') {
+          through.set(path,saved);
+          failures=0;
+        } else if (saved === true) {
           cached.add(path);
           failures = 0;
           prepare(path).catch(openingFailed);
@@ -718,8 +733,8 @@ async function warmGallery() {
           if (saved !== 'interrupted' && (saved === false || ++failures >= 3)) paused = true;
           if (paused) openingFailed();
         }
-        refresh();
         pump();
+        refresh();
       });
     }
   }
