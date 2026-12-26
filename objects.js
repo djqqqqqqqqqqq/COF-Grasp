@@ -1,3 +1,10 @@
+// Fill the final byte buffer directly, without a temporary array of characters.
+function bytes(encoded) {
+  const raw = atob(encoded);
+  const data = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
+  return data;
+}
 // Native WebGL views of the frozen surface triangles. Region bits can overlap.
 const objectData = document.currentScript.dataset.src;
 const objectTab = document.querySelector('[aria-controls="method-3"]');
@@ -98,7 +105,7 @@ function setupModels(chips, colored) {
   }
   const uniforms={};
   for(const name of ['rot','fit','enabled','origin']) uniforms[name]=gl.getUniformLocation(program,name);
-  const decode = (s,T)=>new T(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer);
+  const decode = (s,T)=>new T(bytes(s).buffer);
   const scene = surface.parentElement;
   const shadows = panel.querySelector('#shadows');
   const floor = shadows.getContext('2d');
@@ -168,10 +175,9 @@ function setupModels(chips, colored) {
     draw();
   }
   // Upload the original triangles once. Display transforms never change their region bits.
-  function prepare(model,first) {
+  function prepare(model,first,faces) {
     const xyz=decode(model.xyz,Float32Array);
     const normals=decode(model.normals,Int8Array);
-    const faces=decode(model.faces,Uint16Array);
     const tags=decode(model.masks,Uint8Array);
     const count=faces.length;
     const array=new Float32Array(count*7);
@@ -443,8 +449,9 @@ function setupModels(chips, colored) {
     schedule();
   }).observe(surface);
   document.addEventListener('visibilitychange',schedule);
-  const total=objects.reduce((n,m)=>n+decode(m.faces,Uint16Array).length,0);
+  const indices=objects.map(m=>decode(m.faces,Uint16Array));
+  const total=indices.reduce((n,faces)=>n+faces.length,0);
   gl.bufferData(gl.ARRAY_BUFFER,total*28,gl.STATIC_DRAW);
-  objects.reduce((first,m)=>prepare(m,first),0);
+  objects.reduce((first,m,i)=>prepare(m,first,indices[i]),0);
   choose(null);
 }

@@ -30,6 +30,9 @@ function setDemoVisibility() {
   const visible = !document.hidden && (fraction >= .5 || document.fullscreenElement === demo);
   if (visible === onScreen) return;
   onScreen = visible;
+  if (visible && (resumeDemo || pendingPlay || (!started && !limitedData)) && demo.readyState < 3) {
+    yieldNetwork?.();
+  }
   if (!visible && !demo.paused && !demo.ended) {
     resumeDemo = true;
     demo.pause();
@@ -165,18 +168,35 @@ let inView = false, resumeAt = 0, restoring = false;
 const restricted = limitedData;
 const eagerGrid = !motion.matches && !saveData;
 
-// A whole stage fits in a single small WebP. Decode these during the first visit,
-// so even a cold video can be shown at the correct pose in the click handler.
+// Download sheets only on spare bandwidth. Decode the cached previews near
+// the gallery, leaving the first inline pose available even on a slow network.
+const stageSheets = new Map([...stages.querySelectorAll('[data-phase]')].reverse()
+  .map(button => [button.dataset.src,button.dataset.phase]));
 const atlases = new Map();
-for (const link of document.querySelectorAll('link[data-atlas]')) {
-  const phase = link.dataset.atlas;
+const availableSheets = new Set();
+const cached = new Set();
+let nearGallery = false;
+function prepareAtlas(path) {
+  availableSheets.add(path);
+  const phase = stageSheets.get(path);
+  if (!nearGallery || atlases.has(phase)) return;
   const image = new Image();
-  image.src = link.href;
+  atlases.set(phase,null);
+  image.fetchPriority = 'low';
+  image.src = path;
   image.decode().then(() => {
     atlases.set(phase,image);
     if (phase === selectedPhase && !hands.classList.contains('has-preview')) showAtlas();
-  }).catch(() => {}); // The individual sheet and movie load independently.
+  }).catch(() => atlases.delete(phase));
 }
+new IntersectionObserver(entries => {
+  nearGallery = entries[entries.length-1].isIntersecting;
+  if (!nearGallery) return;
+  prioritize?.([gridURL,...stageSheets.keys()]);
+  if (location.protocol === 'file:') {
+    for (const path of stageSheets.keys()) prepareAtlas(path);
+  } else availableSheets.forEach(prepareAtlas);
+},{rootMargin:'450px 0px'}).observe(hands);
 
 function showAtlas() {
   const image = atlases.get(selectedPhase);
@@ -281,6 +301,7 @@ function loadGrid() {
   video.onloadeddata = video.onseeked = video.oncanplay = restore;
   video.onerror = () => {
     if (grid!==video) return;
+    loadPreview();
     updateRotation();
   };
   video.onwaiting = () => {
@@ -349,13 +370,16 @@ function showGrasps() {
     cell.style.setProperty('--slide',(upright ? -1 : 1)*crop.slide[hand][row]+'%');
   }
   showAtlas();
-  loadPreview();
+  // A decoded atlas covers the first frame of a cached movie. Stills remain
+  // necessary for reduced motion, paused poses, and a cold start.
+  if (!hands.classList.contains('has-preview') || !cached.has(gridURL) ||
+      !inView || tiles.some(tile=>tile.paused)) loadPreview();
   // Explicit selections bypass background warming, even just above the viewport.
   if (previous && eagerGrid) loadGrid();
   updateRotation();
   // Stage switches usually follow object selection. Move this set ahead of unrelated clips.
-  if (inView) prioritize?.([gridURL,...[...stages.querySelectorAll('button')].reverse()
-    .filter(b=>b.dataset.phase!==phase).map(b=>gridPath(series,b.dataset.phase))]);
+  if (inView) prioritize?.([gridURL, step.dataset.src, ...Array.from(stageSheets.values(),
+    stage=>gridPath(series,stage)).filter(path=>path!==gridURL)]);
 }
 
 // Hover changes the order of idle work only.
@@ -418,14 +442,14 @@ const clips = [...document.querySelectorAll('.real-clips video')];
 const panels = ['workspace/hand.js','assets/objects.js?v=2'];
 function galleryAssets() {
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
-  const phases = [...stages.querySelectorAll('button')].map(b => b.dataset.phase).reverse();
+  const phases = [...stageSheets.values()];
   // The four atlases already cover all switches. Fetch detailed stills on selection.
   const stills = figures.filter(img=>!img.closest('.no-webgl')).map(img=>img.dataset.src);
-  return [...panels, ...stills, ...phases.flatMap(phase => objects.map(id => gridPath(id,phase)))];
+  return [...panels, ...stageSheets.keys(), ...stills, ...phases.flatMap(phase => objects.map(id => gridPath(id,phase)))];
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=10');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=11');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -447,13 +471,15 @@ async function warmGallery() {
   if (!inventory) return;
   const workspaceFrame = document.getElementById('finger-workspace');
   function prepare(path) {
+    if (stageSheets.has(path)) prepareAtlas(path);
     if (path === panels[0]) workspaceFrame.loading = 'eager';
     if (path === panels[1]) document.dispatchEvent(new Event('objects-ready'));
     if (path === gridURL && eagerGrid && !grid && !document.hidden) loadGrid();
   }
-  const cached = new Set(inventory);
+  inventory.forEach(path => cached.add(path));
   const assets = galleryAssets();
   const queue = assets.filter(path => !cached.has(path));
+  for (const path of stageSheets.keys()) if (cached.has(path)) prepareAtlas(path);
   if (!restricted) {
     for (const path of [...panels,gridURL]) if (cached.has(path)) prepare(path);
   }
@@ -493,9 +519,11 @@ async function warmGallery() {
     return true;
   }
   function buffering() {
-    if (onScreen && (pendingPlay || ((!demo.paused || (!started && stream && !limitedData)) && lowBuffer(demo)))) return true;
+    const waitingForPlayer = !started && !limitedData && !playerReady;
+    if (onScreen && (pendingPlay || waitingForPlayer ||
+        ((!demo.paused || (!started && stream && !limitedData)) && lowBuffer(demo)))) return true;
     if (inView && grid && !grid.error && (restoring || (!grid.paused && lowBuffer(grid)))) return true;
-    if (trialsVisible && clips.some(v => !v.paused && lowBuffer(v))) return true;
+    if (clips.some(v => !v.paused && lowBuffer(v))) return true;
     for (const element of visible) {
       if (element === model && model.getAttribute('aria-busy') === 'true') return true;
       if (element === workspaceFrame && !workspaceFrame.hasAttribute('height')) return true;
@@ -524,6 +552,7 @@ async function warmGallery() {
       request(path).then(saved => {
         running--;
         if (saved === true) {
+          cached.add(path);
           progress.value++;
           failures = 0;
           prepare(path);
@@ -571,7 +600,7 @@ async function warmGallery() {
   };
   window.addEventListener('online',pump);
   document.addEventListener('visibilitychange',()=>yieldNetwork());
-  prioritize([gridURL]);
+  prioritize(nearGallery ? [gridURL,...stageSheets.keys()] : [gridURL]);
   refresh();
   defer(300);
 }
@@ -581,9 +610,8 @@ if (location.protocol !== 'file:' && window.isSecureContext && 'serviceWorker' i
 
 // Each real-world trial keeps its own timeline and the visitor's pause choice.
 // Keep the poster and leave the source unset until the visitor selects this clip.
-const trials = document.querySelector('.real-clips');
 const stopped = new Set(clips);
-let trialsVisible = false;
+const visibleTrials = new Set();
 function playTrial(video) {
   video.play().catch(error => {
     if (error.name !== 'AbortError') stopped.add(video);
@@ -591,8 +619,9 @@ function playTrial(video) {
 }
 function syncTrials() {
   for (const video of clips) {
-    if (trialsVisible && !document.hidden && !stopped.has(video)) playTrial(video);
-    else video.pause();
+    const play = visibleTrials.has(video) && !document.hidden && !stopped.has(video);
+    if (play && video.paused) playTrial(video);
+    else if (!play && !video.paused) video.pause();
   }
 }
 for (const video of clips) {
@@ -624,10 +653,14 @@ for (const video of clips) {
     button.setAttribute('aria-label',(video.paused?'Play ':'Pause ')+video.getAttribute('aria-label'));
   };
 }
-new IntersectionObserver(entries => {
-  trialsVisible = entries[entries.length-1].isIntersecting;
+const trialVisibility = new IntersectionObserver(entries => {
+  for (const {target,isIntersecting} of entries) {
+    if (isIntersecting) visibleTrials.add(target);
+    else visibleTrials.delete(target);
+  }
   syncTrials();
-}).observe(trials);
+});
+clips.forEach(video => trialVisibility.observe(video));
 document.addEventListener('visibilitychange',syncTrials);
 
 const workspace = document.getElementById('finger-workspace');

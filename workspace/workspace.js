@@ -1,7 +1,13 @@
 'use strict';
 const get = id => document.getElementById(id);
 const {limits, offsets} = handModel;
-const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+// Fill the final byte buffer directly, without a temporary array of characters.
+function bytes(encoded) {
+  const raw = atob(encoded);
+  const data = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) data[i] = raw.charCodeAt(i);
+  return data;
+}
 const viridis = bytes(handModel.palette);
 const samples = new Uint16Array(bytes(handModel.samples).buffer);
 const slider = get('flexion');
