@@ -13,7 +13,18 @@ start.hidden = false;
 demo.controls = false;
 demo.tabIndex = -1;
 
-// Leave the poster in place through buffering, including a direct chapter jump.
+// Only requested playback should display a loading indicator.
+function watchPlayback(video) {
+  const sync = () => {
+    const busy = !video.error && !video.paused && (video.seeking || video.readyState < 3);
+    video.parentElement.setAttribute('aria-busy', String(busy));
+  };
+  for (const type of ['play','waiting','seeking','seeked','playing','canplay','pause','ended','error']) {
+    video.addEventListener(type,sync);
+  }
+}
+watchPlayback(demo);
+
 const demoCover = document.querySelector('.film .still');
 const fullCover = new Image();
 fullCover.src = demo.poster;
@@ -74,6 +85,7 @@ function prepareDemo() {
     stream.destroy();
     stream = null;
     start.hidden = false;
+    demo.parentElement.removeAttribute('aria-busy');
     start.dataset.retry = 'true';
     start.setAttribute('aria-label','Retry demo');
   });
@@ -96,7 +108,11 @@ function playDemo(time) {
   requestedTime = time;
   if (!onScreen) demo.scrollIntoView({block:'center'});
   pendingPlay = !playerReady;
-  if (pendingPlay) return;
+  if (pendingPlay) {
+    demo.parentElement.setAttribute('aria-busy','true');
+    return;
+  }
+  demo.parentElement.setAttribute('aria-busy',String(demo.readyState < 3));
   started = true;
   resumeDemo = false;
   start.hidden = true;
@@ -104,7 +120,10 @@ function playDemo(time) {
   demo.removeAttribute('tabindex');
   demo.currentTime = time;
   demo.play().catch(error => {
-    if (error.name !== 'AbortError') start.hidden=false;
+    if (error.name !== 'AbortError') {
+      demo.parentElement.removeAttribute('aria-busy');
+      start.hidden = false;
+    }
   });
   syncBuffer();
 }
@@ -135,9 +154,15 @@ const figureView = new IntersectionObserver(entries => {
     if (!isIntersecting) continue;
     figureView.unobserve(image);
     yieldNetwork?.(image.dataset.src);
+    const box = image.parentElement;
+    box.setAttribute('aria-busy','true');
     image.fetchPriority = 'high';
     image.src = image.dataset.src;
-    image.decode().then(()=>image.nextElementSibling?.remove()).catch(()=>{});
+    image.decode().then(() => {
+      box.querySelector('.still')?.remove();
+    }).catch(() => {
+      // The inline preview stays in place if the full image is unavailable.
+    }).finally(() => box.removeAttribute('aria-busy'));
   }
 });
 figures.forEach(image => figureView.observe(image));
@@ -213,6 +238,7 @@ function drawPreview(image,x=0,y=0,cols=1,rows=1) {
     }
   }
   hands.classList.add('has-preview');
+  updateGridStatus();
 }
 
 for (const [col,column] of hands.querySelectorAll('figure').entries()) {
@@ -249,6 +275,7 @@ function loadPreview() {
     if (preview !== image) return;
     drawPreview(image);
   };
+  image.onerror = () => { if (preview === image) updateGridStatus(); };
   image.src = previewURL === hands.dataset.cover ? hands.dataset.preview : previewURL;
 }
 
@@ -305,10 +332,24 @@ function loadGrid() {
     updateRotation();
   };
   video.onwaiting = () => {
-    if (grid===video && inView) yieldNetwork?.(gridURL);
+    if (grid!==video || !inView || video.paused) return;
+    hands.setAttribute('aria-busy','true');
+    yieldNetwork?.(gridURL);
+  };
+  video.onplaying = () => {
+    if (grid===video) hands.setAttribute('aria-busy','false');
   };
   video.src = gridURL;
   video.requestVideoFrameCallback(draw);
+}
+function updateGridStatus() {
+  const playing = tiles.some(tile=>!tile.paused);
+  const loadingVideo = playing && !grid?.error &&
+    (!grid || restoring || (!grid.paused && grid.readyState < 3));
+  // Reduced motion can request only the preview, without a running video.
+  const loadingStill = !hands.classList.contains('has-preview') && preview && !preview.complete &&
+    !tiles.some(tile=>tile.canvas.classList.contains('decoded'));
+  hands.setAttribute('aria-busy', String(inView && !document.hidden && !!(loadingVideo || loadingStill)));
 }
 function updateRotation() {
   for (const {button,toggle,paused,title} of tiles) {
@@ -319,7 +360,7 @@ function updateRotation() {
   }
   const active = inView && !document.hidden;
   const play = tiles.some(tile=>!tile.paused);
-  hands.setAttribute('aria-busy',String(active && play && !grid?.error && (!grid || restoring)));
+  updateGridStatus();
   if (!active || (!play && !tiles.some(t=>t.time))) return grid?.pause();
   if (grid?.error) return;
   if (!grid) loadGrid();
@@ -439,6 +480,10 @@ for (const group of document.querySelectorAll('.switches')) {
 }
 
 const clips = [...document.querySelectorAll('.real-clips video')];
+// The iframe loads its scripts with defer. Keep its preview until the first
+// size message, but release the network even when a script failed to load.
+const workspaceFrame = document.getElementById('finger-workspace');
+workspaceFrame.addEventListener('load', () => workspaceFrame.setAttribute('data-loaded',''));
 const panels = ['workspace/hand.js','assets/objects.js?v=2'];
 function galleryAssets() {
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
@@ -469,7 +514,6 @@ async function warmGallery() {
   }
   const inventory = await request('inventory');
   if (!inventory) return;
-  const workspaceFrame = document.getElementById('finger-workspace');
   function prepare(path) {
     if (stageSheets.has(path)) prepareAtlas(path);
     if (path === panels[0]) workspaceFrame.loading = 'eager';
@@ -526,7 +570,7 @@ async function warmGallery() {
     if (clips.some(v => !v.paused && lowBuffer(v))) return true;
     for (const element of visible) {
       if (element === model && model.getAttribute('aria-busy') === 'true') return true;
-      if (element === workspaceFrame && !workspaceFrame.hasAttribute('height')) return true;
+      if (element === workspaceFrame && !workspaceFrame.matches('[height], [data-loaded]')) return true;
       if (element.tagName === 'IMG' && !element.complete) return true;
     }
     return false;
@@ -625,6 +669,7 @@ function syncTrials() {
   }
 }
 for (const video of clips) {
+  watchPlayback(video);
   const button = video.nextElementSibling;
   // The browser may clear the native poster as soon as play() is requested.
   const cover = new Image();
