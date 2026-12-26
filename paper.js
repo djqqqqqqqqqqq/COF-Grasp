@@ -204,6 +204,7 @@ const hands = document.querySelector('.hands');
 const stages = document.querySelector('#grasp-stages');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const tiles = [];
+let defaultSource, fetchingDefault = false;
 let grid, gridURL, preview, previewURL, selectedSeries, selectedPhase, prioritize, yieldNetwork;
 let inView = false, resumeAt = 0, restoring = false;
 const restricted = limitedData;
@@ -296,7 +297,7 @@ function previewPath(series,phase) {
 function loadPreview() {
   if (!previewURL || preview) return;
   const image = preview = new Image();
-  image.fetchPriority = 'high';
+  image.fetchPriority = eagerGrid ? 'low' : 'high';
   image.onload = () => {
     if (preview !== image) return;
     drawPreview(image);
@@ -365,7 +366,7 @@ function loadGrid() {
   video.onplaying = () => {
     if (grid===video) hands.setAttribute('aria-busy','false');
   };
-  video.src = gridURL;
+  video.src = gridURL===defaultGrid && defaultSource ? defaultSource : gridURL;
   video.requestVideoFrameCallback(draw);
 }
 function updateGridStatus() {
@@ -389,6 +390,7 @@ function updateRotation() {
   updateGridStatus();
   if (!active || (!play && !tiles.some(t=>t.time))) return grid?.pause();
   if (grid?.error) return;
+  if (fetchingDefault && gridURL===defaultGrid) return;
   if (!grid) loadGrid();
   if (!play) return grid.pause();
   if (restoring || !grid.paused) return;
@@ -442,7 +444,7 @@ function showGrasps() {
   if (!hands.classList.contains('has-preview') && !availableSheets.has(step.dataset.src) &&
       (!cached.has(gridURL) || !eagerGrid || tiles.some(tile=>tile.paused))) loadPreview();
   // Explicit selections bypass background warming, even just above the viewport.
-  if (previous && eagerGrid) loadGrid();
+  if (previous && eagerGrid && !(fetchingDefault && gridURL===defaultGrid)) loadGrid();
   updateRotation();
   if (inView) prioritize?.([gridURL, step.dataset.src]);
 }
@@ -460,10 +462,11 @@ for (const choice of document.querySelectorAll('[data-object], #grasp-stages but
   };
 }
 showGrasps();
+const defaultGrid = gridURL;
 const visibility = new IntersectionObserver(entries => {
   const wasVisible = inView;
   inView = entries[entries.length-1].isIntersecting;
-  if (wasVisible && !inView && grid && restoring && !grid.error) {
+  if (wasVisible && !inView && grid && restoring && !grid.error && gridURL!==defaultGrid) {
     releaseGrid();
     yieldNetwork?.(null,gridURL);
   }
@@ -509,13 +512,13 @@ const figureFiles = new Map(figures.filter(img=>!img.closest('.no-webgl')).map(i
 const openingFiles = new Set([...(canDrawFrames ? [gridURL, ...panels, trialFile] : panels),
   ...stageSheets.keys(), ...figureFiles.keys()]);
 function galleryAssets() {
-  if (!canDrawFrames) return [...openingFiles];
+  if (!canDrawFrames) return warmFiles;
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
   const movies = [...stageSheets.values()].flatMap(phase => objects.map(id => gridPath(id,phase)));
-  return [...openingFiles, ...movies.filter(path=>!openingFiles.has(path))];
+  return [...warmFiles, ...movies.filter(path=>!openingFiles.has(path))];
 }
 
-// Leave up to two first-round items to finish behind their embedded previews.
+// The time budget applies to optional assets. Keep the first rotation playable.
 const entrance = document.getElementById('entrance');
 const retryOpening = entrance.querySelector('button[type="button"]');
 const openingProgress = entrance.querySelector('progress');
@@ -523,12 +526,16 @@ const prepared = document.getElementById('prepared');
 const canCache = location.protocol !== 'file:' && window.isSecureContext && 'serviceWorker' in navigator;
 const openingCount = openingFiles.size + 1; // Includes the cover group.
 const entryDeadline = 5500; // Measured from navigation, including script download.
+const loadDefault = canDrawFrames && !saveData && navigator.onLine && location.protocol!=='file:';
+const warmFiles = [...openingFiles].filter(path=>!loadDefault || path!==defaultGrid);
+const defaultReady = () => !loadDefault || finished.has(defaultGrid);
 let startBackground, entryTimer;
 function enterPage() {
   if (!entrance.isConnected) return;
   clearTimeout(entryTimer);
   document.removeEventListener('keydown',skipOnEscape);
   entrance.remove();
+  if (inView && gridURL===defaultGrid && !grid) updateRotation();
   syncBuffer();
   startBackground?.();
 }
@@ -542,9 +549,11 @@ function skipOnEscape(event) {
     (toRetry ? retryOpening : skip).focus();
   }
 }
-if (restricted || !entrance.open || !navigator.onLine || location.protocol==='file:') {
+if (saveData || !entrance.open || !navigator.onLine || location.protocol==='file:' ||
+    getComputedStyle(entrance).visibility==='hidden') {
   enterPage();
 } else {
+  entrance.dataset.managed='';
   entrance.addEventListener('close',enterPage);
   retryOpening.onclick = async () => {
     retryOpening.disabled=true;
@@ -567,8 +576,12 @@ if (restricted || !entrance.open || !navigator.onLine || location.protocol==='fi
     if (entrance.isConnected && entrance.open) location.reload();
   };
   document.addEventListener('keydown',skipOnEscape);
-  // Do not depend on a final network message or a running animation loop.
-  entryTimer = setTimeout(enterPage, Math.max(0,entryDeadline + 150 - performance.now()));
+  entryTimer = setTimeout(()=>{
+    if (defaultReady()) return enterPage();
+    // Keep the explicit skip action, without a frozen near-complete percentage.
+    entrance.dataset.waiting='';
+    prepared.textContent='';
+  }, Math.max(0,entryDeadline + 150 - performance.now()));
 }
 
 // Count decoded file bytes, independent of HTTP compression. Reserve the
@@ -600,9 +613,13 @@ function paintProgress(now) {
   frame=0;
   if (!entrance.isConnected) return;
   // The bar describes the wait for the page, not the fraction of the library cached.
-  const complete=finished.size>=openingCount-2 || now>=entryDeadline;
+  if (entrance.hasAttribute('data-waiting')) {
+    if (defaultReady()) enterPage();
+    return;
+  }
+  const complete=defaultReady() && (restricted || finished.size>=openingCount-2 || now>=entryDeadline);
   const resources=.9*loadedBytes/totalBytes + .1*finished.size/openingCount;
-  const target=complete ? 1 : .65*resources + .35*now/entryDeadline;
+  const target=complete ? 1 : .65*resources + .35*Math.min(1,now/entryDeadline);
   const dt=Math.min(64,now-lastPaint);
   lastPaint=now;
   if (motion.matches || target-shown<.00005) shown=target;
@@ -643,6 +660,49 @@ function firstFrame(video) {
     video.addEventListener('error',reject,{once:true});
   });
 }
+// Start independently of service worker installation. The small default movie
+// is shared by all nine canvases and survives switching away and back.
+async function primeDefaultGrid() {
+  fetchingDefault=true;
+  for (let attempt=0; attempt<2; attempt++) {
+    try {
+      const controlled=navigator.serviceWorker?.controller;
+      const response=await fetch(defaultGrid+(attempt?'?retry':''),{priority:'high'});
+      if (!response.ok) throw new Error('Default grid HTTP '+response.status);
+      const clip=await response.blob();
+      if (clip.size!==openingBytes[defaultGrid]) throw new Error('Incomplete default grid');
+      defaultSource=URL.createObjectURL(clip);
+      fetchingDefault=false;
+      if (gridURL===defaultGrid) {
+        loadGrid();
+        await firstFrame(grid);
+        if (gridURL===defaultGrid && (restoring || !tiles.every(t=>t.canvas.classList.contains('decoded')))) {
+          throw new Error('Default grid has no decoded frame');
+        }
+      }
+      // An existing worker already stores the regular foreground fetch.
+      if ((!controlled || attempt) && canCache && window.caches) {
+        caches.open('cof-grasp-media-v1').then(cache=>cache.put(defaultGrid,new Response(clip,{
+          headers:{'Content-Type':'video/mp4','Content-Length':String(clip.size)}
+        }))).then(()=>cached.add(defaultGrid),()=>{});
+      }
+      readyForEntry(defaultGrid);
+      return;
+    } catch (error) {
+      if (defaultSource) {
+        if (gridURL===defaultGrid) releaseGrid();
+        URL.revokeObjectURL(defaultSource);
+        defaultSource=null;
+      }
+      fetchingDefault=!attempt;
+      if (attempt) {
+        openingFailed(error);
+        if (!entrance.isConnected && inView && gridURL===defaultGrid) updateRotation();
+      }
+    }
+  }
+}
+if (loadDefault) primeDefaultGrid();
 const model = document.querySelector('#method-3 .model');
 const modelReady = new Promise(resolve=>{
   model.addEventListener('model-ready',()=>resolve(true),{once:true});
@@ -700,6 +760,10 @@ async function warmGallery() {
       port1.onmessage = ({data}) => {
         if (typeof data?.loaded==='number') {
           lastOpeningPacket = performance.now();
+          // Join the worker's live response for the first frame, before cache.put finishes.
+          if (path.opening===trialFile && navigator.serviceWorker.controller && !trialMovie.hasAttribute('src')) {
+            loadTrials();
+          }
           return noteBytes(path.opening,data.loaded);
         }
         port1.close();
@@ -716,7 +780,7 @@ async function warmGallery() {
   const retried = new Set();
   const through = new Map();
   let round = 1;
-  for (const path of openingFiles) {
+  for (const path of warmFiles) {
     if (cached.has(path) && (!restricted || stageSheets.has(path))) prepare(path).catch(openingFailed);
   }
   const status = document.querySelector('#gallery-cache');
@@ -870,7 +934,7 @@ async function warmGallery() {
 }
 function prepareWithoutCache() {
   if (restricted || !navigator.onLine || location.protocol==='file:') return;
-  for (const path of openingFiles) prepare(path).catch(openingFailed);
+  for (const path of warmFiles) prepare(path).catch(openingFailed);
 }
 if (canCache) warmGallery().catch(prepareWithoutCache);
 else prepareWithoutCache();
@@ -896,7 +960,7 @@ const trialTiles = [...trialMovie.parentElement.querySelectorAll('.frame')].map(
 });
 let trialsVisible = false;
 function loadTrials() {
-  if (trialMovie.hasAttribute('src')) return;
+  if (trialMovie.hasAttribute('src') && !trialMovie.error) return;
   trialMovie.preload = 'auto';
   trialMovie.src = trialFile;
 }
@@ -920,24 +984,27 @@ function syncTrials() {
   }
   trialControls();
 }
-function drawTrials() {
-  if (trialsVisible && !document.hidden && trialMovie.readyState>=2) {
-    const tileSize = trialMovie.videoWidth/5;
-    const side = Math.min(tileSize,Math.ceil(trialTiles[0].canvas.clientWidth*devicePixelRatio));
-    for (const t of trialTiles) {
-      if (t.paused || !side) continue;
-      if (t.canvas.width!==side) t.canvas.height=t.canvas.width=side;
-      t.ctx.drawImage(trialMovie,t.col*tileSize,t.row*tileSize,tileSize,tileSize,0,0,side,side);
-      if (t.cover) {
-        t.cover.remove();
-        t.cover=null;
-      }
+function paintTrials(first) {
+  const tileSize = trialMovie.videoWidth/5;
+  const side = first ? tileSize : Math.min(tileSize,Math.ceil(trialTiles[0].canvas.clientWidth*devicePixelRatio));
+  if (!side) return;
+  for (const t of trialTiles) {
+    if (first ? !t.cover : t.paused) continue;
+    if (t.canvas.width!==side) t.canvas.height=t.canvas.width=side;
+    t.ctx.drawImage(trialMovie,t.col*tileSize,t.row*tileSize,tileSize,tileSize,0,0,side,side);
+    if (t.cover) {
+      t.cover.remove();
+      t.cover=null;
     }
   }
+}
+function drawTrials() {
+  if (trialsVisible && !document.hidden && trialMovie.readyState>=2) paintTrials(false);
   trialMovie.requestVideoFrameCallback(drawTrials);
 }
 if (canDrawFrames) {
   watchPlayback(trialMovie);
+  trialMovie.addEventListener('loadeddata',()=>paintTrials(true),{once:true});
   trialMovie.addEventListener('error',trialControls);
   trialMovie.requestVideoFrameCallback(drawTrials);
   new IntersectionObserver(entries=>{

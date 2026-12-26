@@ -326,20 +326,12 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 @media(max-width:870px) {#method-5 iframe:not([height]) {height:424px}}
 @media(max-width:669px) {#method-5 iframe:not([height]) {height:calc(380px + clamp(280px,80vw,351px))}}
 
-/* Only the main movie uses a glass label. */
+/* One centered, non-interactive spinner per video or composite. */
 .hands, .charts, .real-clips {position:relative}
 .load-indicator {
   display:none; position:absolute; z-index:3; top:50%; left:50%; translate:-50% -50%;
   pointer-events:none; align-items:center;
   animation:show-status 150ms ease-out 280ms backwards
-}
-.film .load-indicator {
-  gap:9px; white-space:nowrap; padding:9px 16px; color:#17212f;
-  font-size:14px; font-weight:600; line-height:1.25; text-shadow:0 1px 3px #fffc;
-  border:1px solid #ffffffb3; border-radius:40px;
-  background:linear-gradient(165deg,#ffffff99,#eff6ff4d 54%,#ffffff73);
-  backdrop-filter:blur(9px) saturate(135%);
-  box-shadow:inset 0 1px 2px #fffc,0 0 0 1px #21385019,0 4px 14px #16325118
 }
 .load-indicator::before, #gallery-cache button::before, #prepared:empty::before {
   content:""; width:18px; height:18px; border-radius:50%;
@@ -362,8 +354,9 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
   #method-5:has(> iframe:not([height], [data-loaded])) > .load-indicator {display:inline-flex}
 }
 .progressive > .load-indicator {top:auto; bottom:12px; translate:-50% 0}
-.hands > .load-indicator, .charts > .load-indicator {top:8px; translate:-50% 0}
-.real-clips[aria-busy="true"] > .load-indicator {top:10px; translate:-50% 0}
+.charts > .load-indicator {top:8px; translate:-50% 0}
+:is(.hands,.real-clips,.film) > .load-indicator::before {width:30px; height:30px}
+.hands[aria-busy="true"] .play-hand {visibility:hidden}
 .film[aria-busy="true"] .start span {opacity:0}
 @media (prefers-reduced-motion:reduce) {
   .load-indicator {animation-duration:0s}
@@ -376,16 +369,14 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 /* If the deferred script itself stalls, release the page and scrolling together. */
 #entrance {display:none}
 @media screen and (scripting:enabled) {
-  html:has(#entrance[open]) {
-    --entry-limit:5.7s; overflow:hidden; scrollbar-gutter:stable;
-    animation:unlock-scroll 0s var(--entry-limit) forwards
-  }
+  html:has(#entrance[open]) {--entry-limit:5.7s; overflow:hidden; scrollbar-gutter:stable}
+  html:has(#entrance[open]:not([data-managed])) {animation:unlock-scroll 0s var(--entry-limit) forwards}
   html:has(#entrance[open] #prepared:empty) {scrollbar-gutter:auto}
   #entrance[open] {
     position:fixed; inset:0; z-index:10; display:grid; place-items:center;
-    width:100%; height:100%; margin:0; border:0; padding:0; background:#fff;
-    animation:release-page 0s var(--entry-limit) forwards
+    width:100%; height:100%; margin:0; border:0; padding:0; background:#fff
   }
+  #entrance[open]:not([data-managed]) {animation:release-page 0s var(--entry-limit) forwards}
   @keyframes unlock-scroll {to {overflow:visible}}
   @keyframes release-page {to {visibility:hidden; pointer-events:none}}
 }
@@ -405,7 +396,7 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 #prepared:empty::before {width:32px; height:32px}
 .arrival:has(button[type="button"]:not([hidden])) #prepared:empty {display:none}
 /* Keep the initial spinner alone unless the skip action has keyboard focus. */
-.arrival:has(#prepared:empty):has(> button[hidden]) button[type="submit"]:not(:focus-visible) {
+#entrance:not([data-waiting]) .arrival:has(#prepared:empty):has(> button[hidden]) button[type="submit"]:not(:focus-visible) {
   clip-path:inset(50%)
 }
 .arrival progress {display:block; flex:1; min-width:0; height:6px; margin:0; accent-color:#10a7df;
