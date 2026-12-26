@@ -230,7 +230,7 @@ function prepareAtlas(path) {
   image.src = path;
   return image.decode().then(() => {
     atlases.set(phase,image);
-    if (phase === selectedPhase && !hands.classList.contains('has-preview')) showAtlas();
+    if (phase === selectedPhase) showAtlas();
   }).catch(() => {
     atlases.delete(phase);
     availableSheets.delete(path);
@@ -247,9 +247,10 @@ new IntersectionObserver(entries => {
   } else availableSheets.forEach(prepareAtlas);
 },{rootMargin:'450px 0px'}).observe(hands);
 
-function showAtlas() {
-  const image = atlases.get(selectedPhase);
-  if (!image) return;
+function showAtlas(quick = true) {
+  // The inline sheet is ready even if the first click interrupts downloads.
+  const image = atlases.get(selectedPhase) || (quick && document.getElementById('quick-'+selectedPhase));
+  if (!image?.naturalWidth) return;
   const i = Number(selectedSeries.slice(1))-1;
   drawPreview(image,i%6,Math.floor(i/6),6,4);
 }
@@ -441,7 +442,7 @@ function showGrasps() {
     tile.title = [name,choice.textContent,step.textContent,'row '+(row+1)].join(' · ');
     cell.style.setProperty('--slide',(upright ? -1 : 1)*crop.slide[hand][row]+'%');
   }
-  showAtlas();
+  showAtlas(!!previous);
   // A decoded atlas covers the first frame of a cached movie. Stills remain
   // necessary for reduced motion, paused poses, and a cold start.
   if (!hands.classList.contains('has-preview') && !availableSheets.has(step.dataset.src) &&
