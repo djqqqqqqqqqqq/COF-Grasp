@@ -8,15 +8,23 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; object-src 'none'; connect-src 'self'; media-src 'self' file: blob:; base-uri 'none'; form-action 'none'">
   <title>COF-Grasp Project Page · Shanghai Jiao Tong University</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="paper.css?v=9">
+  <link rel="stylesheet" href="paper.css?v=10">
   <link rel="stylesheet" href="cover.css?v=4">
   <link rel="preload" as="image" fetchpriority="high" href="assets/demo-title.jpg">
   <script defer src="assets/grasp-views.js"></script>
   <script defer src="objects.js?v=5" data-src="assets/objects.js?v=2"></script>
-  <script defer src="paper.js?v=16"></script>
+  <script defer src="paper.js?v=17"></script>
   <script defer id="hls-player" src="assets/vendor/hls.light-1.7.5.min.js"></script>
 </head>
 <body id="top">
+  <div id="entrance">
+    <div class="arrival">
+      <strong aria-hidden="true"><span>C</span><span>O</span><span>F</span>-Grasp</strong>
+      <div><span id="preparing">Preparing figures and videos</span><span id="prepared"></span></div>
+      <progress aria-labelledby="preparing"></progress>
+      <button type="button" hidden>Open now <span aria-hidden="true">→</span></button>
+    </div>
+  </div>
   <a class="skip" href="#video">Skip to demonstration</a>
   <!-- Cover begins. -->
   <header id="cover">
@@ -183,7 +191,7 @@
       <div id="gallery-cache" hidden>
         <span></span>
         <progress aria-label="Gallery files cached"></progress>
-        <button type="button" title="Cache videos, figures and models on this device (about 112 MB)"></button>
+        <button type="button" title="Cache videos, figures and models on this device (about 120 MB)"></button>
       </div>
     </section>
 
@@ -268,7 +276,7 @@
         <figcaption>Real-world execution on JAKA K1 arm with LinkerHand L20 dexterous hand. The stacked bars summarize the results of per-object trials, including success executions and failure modes.</figcaption>
       </figure>
       <h3>Experimental Videos</h3>
-      <div class="real-clips">
+      <div class="real-clips"><span class="load-indicator" role="status">Loading videos</span>
         <div class="real-clip">
           <div class="frame"><span class="load-indicator" role="status">Loading</span>
             <video data-movie width="640" height="640" controls muted loop playsinline preload="none" data-src="assets/30fps/real/twl.mp4" poster="data:image/webp;base64,UklGRkQFAABXRUJQVlA4IDgFAACQKACdASrgAOAAPtFirVGoJSQjo1M5UQAaCWlu3V+vqh1i5Bcatc/L807TVAotMi2P3/OiT7kPlxW5zNy7qDz1z1oK4f/I+daJppS26ZL8E7Xnk/dtx8nHzKoo+eBMdY6Go42dqStiMExCbmDoi8sfivVkeKcj9Jhbi74EQg76OTMhIdC2WwhAs2LC6SpnfNRwL4ZvXZEMngJKTfkxHOzy3pB15wGFjVDe0glDJIYSDVzQ5bPJw7aDv/1bAgNooXczyrtv9tr0qvy6vGKAcQ+1RlqyMCyKTqrxU1Z6amJgNxBIgbOPPCpJeNjyVvT0S/UZrV3L6hyGFK3DxBB2u3n7Bq3rilB3yjpD426JDmNXm/9aKHlDVF8p3+9XzJm28RI1z6xuwsRtuJwacvXR3uVahLxOcG1rFSOg30iwsNcVnG4ERRSLsG4BCMXlVAAA/um/qvPyncCzO/4PzbEyUFLeGYEbvXoo5A3ZRJtErmjKCLetWJpYuHEDGIMkmOfJ028CbtmGhWJJw9jGJhvxjirtuuPGgBPScqGvWePYUFeIjYe2saGY07wWiiEkKi0krHprTPb3/+Un1WL4Gcq8KPn1B55ryKpgRrVXr5tYMsGr14HjZvd1Du5A0GaZ5qHCI1QT4Idy3yKVzuoVzL7PeYHTqOngQdP2SRzVRCb7DXjkh2ULquK+J6VLizyqQ7xE3JoH5hR1DMQX6pMPvoSt96DoBc/wsqFIcv39SyH8q5oqjSriql+dIirnoE5FiA0ju8JlUBm7+MCU8ipfJjUEJnlxvCU7FssMmefQEGj3CzkkjTu9m73ptvjhrH6BH4j1aAcNygbxls0lmbT4r63v9stugV0QaTuSl07AfztI/zDDkChdvxOMOY+MFy0RxettxWATsCJPYOMzgs0l3e0HTUTy4KE60jW8pncFWIFyflS1CNz2ng/nK+pUkrxrOfk3V/wQe35l/okkEuBtDfcR+VN22xzxGFvf+mZTuEDbAgwjSIKylvyzIq9tRYHrjErQTsf/v6lUEBq4WpEu4sAlKojLg4vPQtjzbtLBzHLllQAioGLtY57HmAFttQnFocgViyrtszzSLIFoGsD9ban/+kYNSZNG/dDzd3Cfx4RmKQwuJyQj+/XWNDvylZgdd6+L7iKNB5dqzxDckFhDywkF16991xKKEQqCYTrcZmBl9P+QhBfco3zPQrsg+N3h9joLj4Z2vv8s+Lll1Oel8evTSUEMBcYSMuNqcf6+NgSsDlntATnANb4LYPnDDNPQXQjwnwWiSQJaHCdVDXq0fhS7X4qjPWsfdPJV6zx7Wi7gyrIVUjfevsSPcSmi8sxPsKYwD77H6T6T8Nbe08n0WAi2PPp9nQmNVthmpEEZwCu8zKiLj1JGAtdJm2L1DhmHCJckwzrwcfoOhWoxHH1yZE1Z+vRk4ydgh3qmNwxvFs1rRVnsRGRANNYBttiFQiyCat7eqH4GyJIu7eOikmvkAWTAv/a8fZvK7CiofH4iEIxVAzzTTJwnjh28RVcVugnAutbPZoPch1uozLusjXisTynExVwG36Ps3qkhZ6kG/uggfNbe3jQjSV0MZ2dH95m7sSzzuncGD2oPKBHFHNQGDrMEVPpt0RHdi77royLhzm9TiFqknSLN/zCcC8kRVlQNJTvBoa7WVTdxlumLMrqb+s3n3CyW+9Hi6eITeG8zt2uZ6dZMbB7G63HS2V1Tub8MaWjh+6Aub6Fry62A1hyUjFee8IEkZTCL9R/NP8AYL7EECXYhQ0WNOHGwgAAA" aria-label="Trowel"></video>

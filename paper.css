@@ -330,7 +330,7 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 .frame.trim .still {transform-origin:top left; transform:scale(1.01)}
 
 /* One small, non-blocking status per request. No blur over moving content. */
-.hands, .charts {position:relative}
+.hands, .charts, .real-clips {position:relative}
 .load-indicator {
   display:none; position:absolute; z-index:3; top:50%; left:50%; translate:-50% -50%;
   pointer-events:none; align-items:center; gap:9px; white-space:nowrap;
@@ -348,7 +348,7 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 }
 @keyframes show-status {from {opacity:0; transform:translateY(3px)}}
 @media screen {
-  :is(.progressive,.hands,.film,.frame)[aria-busy="true"] > .load-indicator,
+  :is(.progressive,.hands,.film,.frame,.real-clips)[aria-busy="true"] > .load-indicator,
   .charts:has(.progressive[aria-busy="true"]) > .load-indicator,
   .scene:has(> .still) > .load-indicator,
   #method-5:has(> iframe:not([height], [data-loaded])) > .load-indicator {display:inline-flex}
@@ -356,6 +356,7 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 .progressive > .load-indicator {top:auto; bottom:12px; translate:-50% 0}
 .hands > .load-indicator, .charts > .load-indicator {top:8px; translate:-50% 0}
 .frame > .load-indicator {font-size:13px; gap:6px; padding:7px 10px}
+.real-clips[aria-busy="true"] > .load-indicator {top:10px; translate:-50% 0; font-size:14px}
 .frame[aria-busy="true"] button::before, .frame[aria-busy="true"] button::after,
 .film[aria-busy="true"] .start span {opacity:0}
 @media (prefers-reduced-motion:reduce) {
@@ -365,6 +366,40 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 @media (prefers-reduced-motion:no-preference) {
   .progressive:not(:has(> .still)) > img {animation:reveal-video 130ms ease-out}
 }
+
+/* A bounded first view. Keep the page laid out for the existing observers. */
+#entrance {display:none}
+@media screen and (scripting:enabled) {
+  #entrance {
+    position:fixed; inset:0; z-index:10; display:grid; place-items:center;
+    background:#fff; animation:open-page 0s 6s forwards
+  }
+}
+@keyframes open-page {to {visibility:hidden}}
+.arrival {width:min(310px,82vw); text-align:center; color:#15191f}
+.arrival strong {
+  display:block; font-size:clamp(33px,5vw,43px); letter-spacing:-.04em;
+  line-height:1.18; margin-bottom:28px
+}
+.arrival strong span:nth-child(1) {color:#10b0ec}
+.arrival strong span:nth-child(2) {color:#f6c50b}
+.arrival strong span:nth-child(3) {color:#e24e5e}
+.arrival div {display:flex; justify-content:space-between; font-size:15px; color:#424c56}
+#prepared {font-variant-numeric:tabular-nums; color:#535c67}
+.arrival progress {display:block; width:100%; height:5px; margin:10px 0 22px; accent-color:#10a7df;
+  border:0; border-radius:6px; overflow:hidden; background:#edf0f3}
+.arrival progress::-webkit-progress-bar {background:#edf0f3}
+.arrival progress::-webkit-progress-value {
+  background:linear-gradient(90deg,#10b0ec 15%,#f6c50b 62%,#e24e5e);
+  border-radius:6px
+}
+.arrival progress::-moz-progress-bar {background:linear-gradient(90deg,#10b0ec 15%,#f6c50b 62%,#e24e5e)}
+.arrival button {
+  font-size:14px; color:#424c56; padding:8px 16px; border:1px solid #dbe0e5;
+  background:linear-gradient(#fff,#f6f8fa); border-radius:22px; box-shadow:0 2px 6px #2534420a
+}
+.arrival button:hover {border-color:#99a3ac; color:black}
+.arrival button span {margin-left:4px}
 .progressive[data-size="2880x1129"] {aspect-ratio: 2880/1129}
 .progressive[data-size="2000x1390"] {aspect-ratio: 2000/1390}
 .progressive[data-size="2000x653"] {aspect-ratio: 2000/653}
