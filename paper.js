@@ -28,10 +28,11 @@ watchPlayback(demo);
 const demoCover = document.querySelector('.film .still');
 const fullCover = new Image();
 fullCover.src = demo.poster;
-const coverReady = Promise.allSettled([
+const coverReady = Promise.all([
   fullCover.decode().then(()=>{ demoCover.src=fullCover.src; }),
-  document.querySelector('#cover h1 img').decode()
-]);
+  document.querySelector('#cover h1 img').decode(),
+  ...Array.from(document.querySelectorAll('.legend img'), image=>image.decode())
+]).then(()=>true,()=>false);
 demo.addEventListener('playing',()=>demoCover.remove(),{once:true});
 
 function syncBuffer() {
@@ -152,21 +153,19 @@ demo.addEventListener('timeupdate', () => {
 // Both viewport entry and the media cache use this one decode path.
 const figures = [...document.querySelectorAll('.progressive > img[data-src]')];
 function loadFigure(image, visible) {
-  if (image.hasAttribute('src')) return;
+  if (image.hasAttribute('src')) return image.decode();
   figureView.unobserve(image);
   if (visible) yieldNetwork?.(image.dataset.src);
   const box = image.parentElement;
   box.setAttribute('aria-busy','true');
   image.fetchPriority = visible ? 'high' : 'low';
   image.src = image.dataset.src;
-  image.decode().then(() => {
+  return image.decode().then(() => {
     box.querySelector('.still')?.remove();
-  }).catch(() => {
-    // The inline preview stays in place if the full image is unavailable.
   }).finally(() => box.removeAttribute('aria-busy'));
 }
 const figureView = new IntersectionObserver(entries => {
-  for (const entry of entries) if (entry.isIntersecting) loadFigure(entry.target,true);
+  for (const entry of entries) if (entry.isIntersecting) loadFigure(entry.target,true).catch(openingFailed);
 });
 figures.forEach(image => figureView.observe(image));
 
@@ -198,10 +197,9 @@ const trialMovie = document.getElementById('trials');
 const canDrawFrames = typeof trialMovie.requestVideoFrameCallback === 'function';
 const eagerGrid = canDrawFrames && !motion.matches && !saveData;
 
-// Download sheets only on spare bandwidth. Decode the cached previews near
-// the gallery, leaving the first inline pose available even on a slow network.
-const stageSheets = new Map([...stages.querySelectorAll('[data-phase]')].reverse()
-  .map(button => [button.dataset.src,button.dataset.phase]));
+// Cache by stage, independently of the visual order of the controls.
+const stageSheets = new Map(['final','init','stage1','stage2'].map(phase =>
+  [stages.querySelector('[data-phase="'+phase+'"]').dataset.src, phase]));
 const atlases = new Map();
 const availableSheets = new Set();
 const cached = new Set();
@@ -209,15 +207,20 @@ let nearGallery = false;
 function prepareAtlas(path) {
   availableSheets.add(path);
   const phase = stageSheets.get(path);
-  if (!nearGallery || atlases.has(phase)) return;
+  if ((!nearGallery && cached.has(path)) || atlases.has(phase)) return;
   const image = new Image();
   atlases.set(phase,null);
   image.fetchPriority = 'low';
   image.src = path;
-  image.decode().then(() => {
+  return image.decode().then(() => {
     atlases.set(phase,image);
     if (phase === selectedPhase && !hands.classList.contains('has-preview')) showAtlas();
-  }).catch(() => atlases.delete(phase));
+  }).catch(() => {
+    atlases.delete(phase);
+    availableSheets.delete(path);
+    if (phase===selectedPhase) loadPreview();
+    return false;
+  });
 }
 new IntersectionObserver(entries => {
   nearGallery = entries[entries.length-1].isIntersecting;
@@ -422,31 +425,15 @@ function showGrasps() {
   showAtlas();
   // A decoded atlas covers the first frame of a cached movie. Stills remain
   // necessary for reduced motion, paused poses, and a cold start.
-  if (!hands.classList.contains('has-preview') || !cached.has(gridURL) ||
-      !inView || tiles.some(tile=>tile.paused)) loadPreview();
+  if (!hands.classList.contains('has-preview') && !availableSheets.has(step.dataset.src) &&
+      (!cached.has(gridURL) || !eagerGrid || tiles.some(tile=>tile.paused))) loadPreview();
   // Explicit selections bypass background warming, even just above the viewport.
   if (previous && eagerGrid) loadGrid();
   updateRotation();
-  // Stage switches usually follow object selection. Move this set ahead of unrelated clips.
-  if (inView) prioritize?.([gridURL, step.dataset.src, ...Array.from(stageSheets.values(),
-    stage=>gridPath(series,stage)).filter(path=>path!==gridURL)]);
-}
-
-// Hover changes the order of idle work only.
-function onIntent(button,path) {
-  let timer;
-  const hint = () => prioritize?.([path()]);
-  button.addEventListener('pointerenter', () => {
-    timer = setTimeout(hint,70);
-  });
-  button.addEventListener('pointerleave', () => clearTimeout(timer));
-  button.addEventListener('focus',hint);
-  button.addEventListener('pointerdown',hint);
+  if (inView) prioritize?.([gridURL, step.dataset.src]);
 }
 
 for (const choice of document.querySelectorAll('[data-object], #grasp-stages button')) {
-  onIntent(choice, () => gridPath(choice.dataset.series || selectedSeries,
-    choice.dataset.phase || selectedPhase));
   choice.onclick = () => {
     if (choice.getAttribute('aria-pressed') === 'true') return;
     if (choice.dataset.series && !motion.matches) {
@@ -491,7 +478,16 @@ for (const group of document.querySelectorAll('.switches')) {
 // The iframe loads its scripts with defer. Keep its preview until the first
 // size message, but release the network even when a script failed to load.
 const workspaceFrame = document.getElementById('finger-workspace');
-workspaceFrame.addEventListener('load', () => workspaceFrame.setAttribute('data-loaded',''));
+function loadWorkspace() {
+  if (workspaceFrame.hasAttribute('src')) return;
+  workspaceFrame.loading = 'eager';
+  workspaceFrame.src = workspaceFrame.dataset.src;
+}
+// Direct selection also works while the service worker is starting or paused.
+document.querySelector('[aria-controls="method-5"]').addEventListener('click',loadWorkspace);
+workspaceFrame.addEventListener('load', () => {
+  if (workspaceFrame.hasAttribute('src')) workspaceFrame.setAttribute('data-loaded','');
+});
 const panels = ['workspace/hand.js','assets/objects.js?v=2'];
 const trialFile = trialMovie.dataset.src;
 const figureFiles = new Map(figures.filter(img=>!img.closest('.no-webgl')).map(img=>[img.dataset.src,img]));
@@ -505,44 +501,119 @@ function galleryAssets() {
   return [...openingFiles, ...movies.filter(path=>!openingFiles.has(path))];
 }
 
-// Never wait for the entire movie library or the demo stream to open the page.
+// The page waits for the first selection, not the other 87 rotations or the Demo.
 const entrance = document.getElementById('entrance');
-const enterButton = entrance.querySelector('button');
+const retryOpening = entrance.querySelector('button[type="button"]');
 const openingProgress = entrance.querySelector('progress');
 const prepared = document.getElementById('prepared');
 const canCache = location.protocol !== 'file:' && window.isSecureContext && 'serviceWorker' in navigator;
+let startBackground, retryTimer;
 function enterPage() {
-  clearTimeout(entranceLimit);
-  window.removeEventListener('scroll',enterPage);
+  if (!entrance.isConnected) return;
+  clearTimeout(retryTimer);
   document.removeEventListener('keydown',skipOnEscape);
-  document.removeEventListener('focusin',skipOnFocus);
   entrance.remove();
+  startBackground?.();
 }
 function skipOnEscape(event) {
   if (event.key === 'Escape') enterPage();
+  if (event.key === 'Tab' && retryOpening.hidden) {
+    event.preventDefault();
+    entrance.querySelector('button[type="submit"]').focus();
+  }
 }
-function skipOnFocus(event) {
-  if (!entrance.contains(event.target)) enterPage();
+function allowRetryIfStalled() {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(()=>{ retryOpening.hidden=false; },15000);
 }
-const entranceLimit = setTimeout(enterPage, Math.max(0,6000-performance.now()));
-if (restricted || !canCache || location.hash || scrollY || !navigator.onLine) {
+if (restricted || !entrance.open || !navigator.onLine || location.protocol==='file:') {
   enterPage();
 } else {
-  enterButton.hidden = false;
-  enterButton.onclick = enterPage;
-  window.addEventListener('scroll',enterPage,{passive:true});
+  entrance.addEventListener('close',enterPage);
+  retryOpening.onclick = async () => {
+    retryOpening.disabled=true;
+    // A 200 response can be cached before the browser detects invalid image data.
+    // Refresh only broken originals on explicit retry, retaining working media.
+    const broken = figures.filter(img=>img.hasAttribute('src') && img.complete && !img.naturalWidth);
+    if (broken.length && window.caches) {
+      await Promise.allSettled(broken.map(async img=>{
+        const response = await fetch(img.dataset.src+'?retry', {cache:'reload'});
+        if (response.ok) {
+          const cache = await caches.open('cof-grasp-media-v1');
+          await cache.put(img.dataset.src,response);
+        }
+      }));
+    }
+    location.reload();
+  };
   document.addEventListener('keydown',skipOnEscape);
-  document.addEventListener('focusin',skipOnFocus);
+  allowRetryIfStalled();
 }
-const unavailable = new Set();
-function updateEntrance() {
+
+// Count finished work, including rendering, instead of time or HTTP headers.
+const finished = new Set();
+openingProgress.max = openingFiles.size + 1;
+function readyForEntry(path) {
   if (!entrance.isConnected) return;
-  let count = 0;
-  for (const path of openingFiles) if (cached.has(path)) count++;
-  openingProgress.max = openingFiles.size;
-  openingProgress.value = count;
-  prepared.textContent = count+' / '+openingFiles.size;
-  if (count + unavailable.size === openingFiles.size) coverReady.then(enterPage);
+  allowRetryIfStalled();
+  finished.add(path);
+  openingProgress.value = finished.size;
+  prepared.textContent = (100*openingProgress.position).toFixed(2)+'%';
+  if (openingProgress.position === 1) {
+    requestAnimationFrame(()=>requestAnimationFrame(enterPage));
+  }
+}
+function openingFailed() {
+  if (!entrance.isConnected) return;
+  retryOpening.hidden=false;
+  document.getElementById('preparing').textContent='Some media unavailable';
+}
+function firstFrame(video) {
+  if (video.error) return Promise.reject(video.error);
+  if (video.readyState>=2) return;
+  return new Promise((resolve,reject)=>{
+    video.addEventListener('loadeddata',resolve,{once:true});
+    video.addEventListener('error',reject,{once:true});
+  });
+}
+const model = document.querySelector('#method-3 .model');
+const modelReady = new Promise(resolve=>{
+  model.addEventListener('model-ready',()=>resolve(true),{once:true});
+  model.addEventListener('model-error',()=>resolve(false),{once:true});
+});
+const workspaceReady = new Promise(resolve=>{
+  window.addEventListener('message',event=>{
+    if (event.source!==workspaceFrame.contentWindow || event.data?.type!=='cof-workspace-resize') return;
+    const {height} = event.data;
+    if (!Number.isFinite(height) || height<100 || height>1900) return;
+    workspaceFrame.height=Math.ceil(height);
+    resolve();
+  });
+});
+async function prepare(path) {
+  if (stageSheets.has(path) && await prepareAtlas(path)===false) return openingFailed();
+  if (figureFiles.has(path)) await loadFigure(figureFiles.get(path),false);
+  if (path===trialFile) {
+    loadTrials();
+    await firstFrame(trialMovie);
+  }
+  if (path===panels[0]) {
+    loadWorkspace();
+    await workspaceReady;
+  }
+  if (path===panels[1]) {
+    document.dispatchEvent(new Event('objects-ready'));
+    if (!await modelReady) return openingFailed();
+  }
+  if (path===gridURL && eagerGrid) {
+    if (!grid) loadGrid();
+    await firstFrame(grid);
+  }
+  if (openingFiles.has(path)) readyForEntry(path);
+}
+if (entrance.isConnected) {
+  Promise.all([coverReady,loadFigure(document.querySelector('.no-webgl img[data-src]'),false)])
+    .then(([ok])=>ok ? readyForEntry('cover') : openingFailed(),openingFailed);
 }
 
 async function warmGallery() {
@@ -565,39 +636,24 @@ async function warmGallery() {
     });
   }
   const inventory = await request('inventory');
-  if (!inventory) return enterPage();
-  function prepare(path) {
-    if (stageSheets.has(path)) prepareAtlas(path);
-    if (figureFiles.has(path)) loadFigure(figureFiles.get(path),false);
-    if (path===trialFile) loadTrials();
-    if (path === panels[0]) workspaceFrame.loading = 'eager';
-    if (path === panels[1]) document.dispatchEvent(new Event('objects-ready'));
-    if (path === gridURL && eagerGrid && !grid && !document.hidden) loadGrid();
-  }
+  if (!inventory) throw new Error('Cache unavailable');
   inventory.forEach(path => cached.add(path));
   const assets = galleryAssets();
   const queue = assets.filter(path => !cached.has(path));
   for (const path of openingFiles) {
-    if (cached.has(path) && (!restricted || stageSheets.has(path))) prepare(path);
+    if (cached.has(path) && (!restricted || stageSheets.has(path))) prepare(path).catch(openingFailed);
   }
   const status = document.querySelector('#gallery-cache');
-  const progress = status.querySelector('progress');
   const toggle = status.querySelector('button');
-  const label = status.querySelector('span');
   let paused = restricted;
   const link = navigator.connection;
   const slow = link?.effectiveType === '3g' || link?.downlink < 3 || link?.rtt > 180;
-  const parallel = slow ? 1 : link?.downlink >= 8 ? 3 : 2;
+  const parallel = slow ? 2 : link?.downlink >= 8 ? 4 : 3;
   let running = 0, failures = 0, timer;
-  progress.max = assets.length;
-  progress.value = assets.length - queue.length;
   function refresh() {
-    if (paused && entrance.isConnected) enterPage();
-    else updateEntrance();
-    status.hidden = progress.value === progress.max;
-    toggle.textContent = paused ? 'Resume' : 'Pause';
-    label.textContent = (paused ? 'Cache paused' : 'Caching media') + ' · ' +
-      Math.floor(progress.value*100/progress.max)+'%';
+    status.hidden = !queue.length && !running;
+    toggle.classList.toggle('paused',paused);
+    toggle.setAttribute('aria-label',(paused?'Resume':'Pause')+' background caching');
   }
   prioritize = paths => {
     for (const path of paths.slice().reverse()) {
@@ -606,7 +662,6 @@ async function warmGallery() {
     }
   };
   const visible = new Set();
-  const model = document.querySelector('#method-3 .model');
   function lowBuffer(video) {
     if (video.error || video.ended) return false;
     if (video.seeking || video.readyState < 3) return true;
@@ -618,9 +673,8 @@ async function warmGallery() {
     return true;
   }
   function buffering() {
-    const waitingForPlayer = !started && !limitedData && !playerReady;
-    if (!entrance.isConnected && onScreen && (pendingPlay || waitingForPlayer ||
-        ((!demo.paused || (!started && stream && !limitedData)) && lowBuffer(demo)))) return true;
+    if (entrance.isConnected) return false;
+    if (onScreen && (pendingPlay || (!demo.paused && lowBuffer(demo)))) return true;
     if (inView && grid && !grid.error && (restoring || (!grid.paused && lowBuffer(grid)))) return true;
     if (!trialMovie.paused && lowBuffer(trialMovie)) return true;
     for (const element of visible) {
@@ -644,23 +698,25 @@ async function warmGallery() {
     if (timer || paused || document.hidden || !navigator.onLine || !queue.length) return;
     if (buffering()) return defer(250);
     const watching = !demo.paused || (inView && grid && !grid.paused) || !trialMovie.paused;
-    // While the cover is up, one slow file must not block the other groups.
-    const limit = watching ? 1 : entrance.isConnected ? (slow ? 2 : 4) : parallel;
+    const limit = watching ? 1 : parallel;
     while (queue.length && running < limit) {
+      if (entrance.isConnected && !openingFiles.has(queue[0])) return;
       const path = queue.shift();
       running++;
       request(path).then(saved => {
         running--;
         if (saved === true) {
           cached.add(path);
-          unavailable.delete(path);
-          progress.value++;
           failures = 0;
-          prepare(path);
+          prepare(path).catch(openingFailed);
         } else {
-          queue.push(path);
-          if (entrance.isConnected && saved !== 'interrupted' && openingFiles.has(path)) unavailable.add(path);
+          if (saved === 'interrupted') queue.unshift(path);
+          else {
+            queue.push(path);
+            if (openingFiles.has(path)) openingFailed();
+          }
           if (saved !== 'interrupted' && (saved === false || ++failures >= 3)) paused = true;
+          if (paused) openingFailed();
         }
         refresh();
         pump();
@@ -685,8 +741,10 @@ async function warmGallery() {
     if (!button) return;
     const id = button.getAttribute('aria-controls');
     const target = id === 'method-3' ? panels[1] : id === 'method-5' ? panels[0] : null;
-    yieldNetwork(target);
-    if (target) prepare(target);
+    if (target && !cached.has(target)) {
+      yieldNetwork(target);
+      prepare(target).catch(openingFailed);
+    }
   },true);
   for (const media of [demo,trialMovie]) {
     for (const name of ['play','waiting','seeking']) {
@@ -704,15 +762,15 @@ async function warmGallery() {
   document.addEventListener('visibilitychange',()=>yieldNetwork());
   prioritize(nearGallery ? [gridURL,...stageSheets.keys()] : [gridURL]);
   refresh();
-  if (entrance.isConnected) pump();
-  else defer(300);
+  startBackground = pump;
+  pump();
 }
-if (canCache) {
-  warmGallery().catch(() => {
-    enterPage();
-    document.querySelector('#gallery-cache').hidden = true;
-  });
+function prepareWithoutCache() {
+  if (!entrance.isConnected) return;
+  for (const path of openingFiles) prepare(path).catch(openingFailed);
 }
+if (canCache) warmGallery().catch(prepareWithoutCache);
+else prepareWithoutCache();
 
 // All ten crops share a single decoder and timeline, as in the grasp gallery.
 const trialTiles = [...trialMovie.parentElement.querySelectorAll('.frame')].map((frame,i) => {
@@ -784,13 +842,6 @@ if (canDrawFrames) {
   }).observe(trialMovie.parentElement);
   document.addEventListener('visibilitychange',syncTrials);
 }
-
-const workspace = document.getElementById('finger-workspace');
-window.addEventListener('message', event => {
-  if (event.source !== workspace.contentWindow || event.data?.type !== 'cof-workspace-resize') return;
-  const h = event.data.height;
-  if (Number.isFinite(h) && h >= 100 && h <= 1900) workspace.height = Math.ceil(h);
-});
 
 const copyButton = document.getElementById('copy');
 copyButton.onclick = async () => {

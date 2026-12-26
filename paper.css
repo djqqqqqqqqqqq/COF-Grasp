@@ -51,13 +51,6 @@ figure img, figure video {display: block; width: 100%; height: auto}
 .hands [data-hand] {position: relative; display: block; width: 100%; height: calc(var(--cell-width) / var(--ratio)); cursor: pointer; overflow: hidden}
 .hands canvas {position: absolute; width: var(--cell-width); aspect-ratio: 4/3; top: 50%; left: 50%; translate: -50% 0; pointer-events: none; transform: translateY(calc(-50% + var(--slide))) scale(var(--zoom))}
 .hands:not(.has-preview) canvas:not(.decoded) {opacity: 0}
-#gallery-cache:not([hidden]) {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  margin: 14px auto 0; font-size: 14px; color: #59616b; font-variant-numeric: tabular-nums;
-}
-#gallery-cache progress {width: clamp(72px,15vw,160px); height: 6px; accent-color: #68798c}
-#gallery-cache button {border-bottom: 1px solid #a5abb0; line-height: 1.3; color: #303942}
-#gallery-cache button:hover {color: #000; border-color: currentColor}
 /* Keep selection feedback independent of video decoding. */
 @media (prefers-reduced-motion: no-preference) {
   .objects button[aria-pressed="true"]::after {animation: select-object 165ms ease-out}
@@ -322,29 +315,45 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 .still {background:#fff; pointer-events:none}
 .still img {display:block; width:100%; height:100%; object-fit:contain}
 #method-5 {position:relative; margin-top:21px}
+#method {position:relative}
+/* Give both interactive canvases their real dimensions for the first draw. */
+body:has(#entrance[open]) :is(#method-3,#method-5)[hidden] {
+  display:block !important; position:absolute; inset:0 0 auto; visibility:hidden; pointer-events:none
+}
 #method-5 iframe {margin-top:0}
 #method-5 iframe:not([height]) {height:calc(121px + clamp(300px,35.88vw,420px)); opacity:0}
 #method-5 iframe[height] ~ .still {display:none}
 @media(max-width:870px) {#method-5 iframe:not([height]) {height:424px}}
 @media(max-width:669px) {#method-5 iframe:not([height]) {height:calc(380px + clamp(280px,80vw,351px))}}
 
-/* One small, non-blocking status per request. No blur over moving content. */
+/* Only the main movie uses a glass label. */
 .hands, .charts, .real-clips {position:relative}
 .load-indicator {
   display:none; position:absolute; z-index:3; top:50%; left:50%; translate:-50% -50%;
-  pointer-events:none; align-items:center; gap:9px; white-space:nowrap;
-  padding:9px 16px; color:#202c3c; font-size:14px; font-weight:600; line-height:1.25;
-  border:1px solid #fffffff0; border-radius:40px;
-  background:linear-gradient(165deg,#fffffffa,#eff6ffed 54%,#ffffffeb);
-  box-shadow:inset 0 1px 2px white,0 0 0 1px #21385024,0 4px 14px #16325121;
+  pointer-events:none; align-items:center;
   animation:show-status 150ms ease-out 280ms backwards
 }
-.load-indicator::before {
-  content:""; width:16px; height:16px; border-radius:50%;
+.film .load-indicator {
+  gap:9px; white-space:nowrap; padding:9px 16px; color:#17212f;
+  font-size:14px; font-weight:600; line-height:1.25; text-shadow:0 1px 3px #fffc;
+  border:1px solid #ffffffb3; border-radius:40px;
+  background:linear-gradient(165deg,#ffffff99,#eff6ff4d 54%,#ffffff73);
+  backdrop-filter:blur(9px) saturate(135%);
+  box-shadow:inset 0 1px 2px #fffc,0 0 0 1px #21385019,0 4px 14px #16325118
+}
+.load-indicator::before, #gallery-cache button::before {
+  content:""; width:18px; height:18px; border-radius:50%;
   background:conic-gradient(#11abed 28%,#fff0 29% 33%,#f7bb13 34% 61%,#fff0 62% 66%,#e74c59 67% 94%,#fff0 95%);
   mask:radial-gradient(closest-side,transparent 60%,black 70%);
   animation:waiting .95s linear infinite
 }
+#gallery-cache {height:0; position:relative; text-align:center; top:8px}
+#gallery-cache button {display:inline-grid; place-items:center; width:32px; height:32px}
+#gallery-cache button::before, #gallery-cache button::after {grid-area:1/1}
+#gallery-cache .paused::before {animation:none; background:#8491a1}
+#gallery-cache button::after {content:""; width:6px; height:7px; border-inline:2px solid #404955; box-sizing:border-box}
+#gallery-cache .paused::after {width:0; height:0; border:4px solid transparent; border-left:6px solid #404955; margin-left:6px}
+.hands[aria-busy="true"] + #gallery-cache {visibility:hidden}
 @keyframes show-status {from {opacity:0; transform:translateY(3px)}}
 @media screen {
   :is(.progressive,.hands,.film,.real-clips)[aria-busy="true"] > .load-indicator,
@@ -354,25 +363,25 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 }
 .progressive > .load-indicator {top:auto; bottom:12px; translate:-50% 0}
 .hands > .load-indicator, .charts > .load-indicator {top:8px; translate:-50% 0}
-.real-clips[aria-busy="true"] > .load-indicator {top:10px; translate:-50% 0; font-size:14px}
+.real-clips[aria-busy="true"] > .load-indicator {top:10px; translate:-50% 0}
 .film[aria-busy="true"] .start span {opacity:0}
 @media (prefers-reduced-motion:reduce) {
   .load-indicator {animation-duration:0s}
-  .load-indicator::before {animation:none}
+  .load-indicator::before, #gallery-cache button::before {animation:none}
 }
 @media (prefers-reduced-motion:no-preference) {
   .progressive:not(:has(> .still)) > img {animation:reveal-video 130ms ease-out}
 }
 
-/* A bounded first view. Keep the page laid out for the existing observers. */
+/* No timed dismissal. The native form can also close the cover without JS. */
 #entrance {display:none}
 @media screen and (scripting:enabled) {
-  #entrance {
+  html:has(#entrance[open]) {overflow:hidden; scrollbar-gutter:stable}
+  #entrance[open] {
     position:fixed; inset:0; z-index:10; display:grid; place-items:center;
-    background:#fff; animation:open-page 0s 6s forwards
+    width:100%; height:100%; margin:0; border:0; padding:0; background:#fff
   }
 }
-@keyframes open-page {to {visibility:hidden}}
 .arrival {width:min(310px,82vw); text-align:center; color:#15191f}
 .arrival strong {
   display:block; font-size:clamp(33px,5vw,43px); letter-spacing:-.04em;
@@ -382,7 +391,7 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 .arrival strong span:nth-child(2) {color:#f6c50b}
 .arrival strong span:nth-child(3) {color:#e24e5e}
 .arrival div {display:flex; justify-content:space-between; font-size:15px; color:#424c56}
-#prepared {font-variant-numeric:tabular-nums; color:#535c67}
+#prepared {font-variant-numeric:tabular-nums; color:#535c67; min-width:6ch; text-align:right}
 .arrival progress {display:block; width:100%; height:5px; margin:10px 0 22px; accent-color:#10a7df;
   border:0; border-radius:6px; overflow:hidden; background:#edf0f3}
 .arrival progress::-webkit-progress-bar {background:#edf0f3}
@@ -392,8 +401,8 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 }
 .arrival progress::-moz-progress-bar {background:linear-gradient(90deg,#10b0ec 15%,#f6c50b 62%,#e24e5e)}
 .arrival button {
-  font-size:14px; color:#424c56; padding:8px 16px; border:1px solid #dbe0e5;
-  background:linear-gradient(#fff,#f6f8fa); border-radius:22px; box-shadow:0 2px 6px #2534420a
+  font-size:14px; color:#424c56; padding:8px 16px; border:1px solid #dbe0e5ab;
+  background:linear-gradient(#fff9,#f6f8fa55); border-radius:22px; box-shadow:0 2px 6px #25344209
 }
 .arrival button:hover {border-color:#99a3ac; color:black}
 .arrival button span {margin-left:4px}

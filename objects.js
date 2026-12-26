@@ -24,11 +24,18 @@ function loadModels() {
   element.setAttribute('aria-busy','true');
   data.onload = () => {
     element.removeAttribute('aria-busy');
-    setupModels(chips, colored);
+    try {
+      setupModels(chips, colored);
+    } catch (error) {
+      element.dispatchEvent(new Event('model-error'));
+      throw error;
+    }
+    element.dispatchEvent(new Event('model-ready'));
   };
   data.onerror = () => {
     element.removeAttribute('aria-busy');
     element.hidden = true;
+    element.dispatchEvent(new Event('model-error'));
     document.querySelector('#method-3 .no-webgl').hidden = false;
   };
   data.src = objectData;
@@ -333,7 +340,7 @@ function setupModels(chips, colored) {
     }
   }
   function draw(){
-    if (!surface.clientWidth || panel.hidden) return;
+    if (!surface.clientWidth) return;
     const dpr=Math.min(2,window.devicePixelRatio||1);
     const w=Math.round(surface.clientWidth*dpr),h=Math.round(surface.clientHeight*dpr);
     const resized=layoutChanged||w!==surface.width||h!==surface.height;
