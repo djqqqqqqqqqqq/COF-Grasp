@@ -291,7 +291,7 @@ for (const [col,column] of hands.querySelectorAll('figure').entries()) {
 }
 
 function gridPath(series,phase) {
-  return 'assets/grid448/'+series+'-'+phase+'.mp4';
+  return 'assets/grid448/'+(phase==='final'?'final/':'')+series+'-'+phase+'.mp4';
 }
 function previewPath(series,phase) {
   return 'assets/grid/'+series+'-'+phase+'.webp';
@@ -526,25 +526,29 @@ const figureFiles = new Map(figures.filter(img=>!img.closest('.no-webgl')).map(i
 // Prioritize the small preview sheets so rapid selections have a local image.
 const openingFiles = new Set([...(canDrawFrames ? [gridURL] : []), ...stageSheets.keys(),
   ...panels, ...(canDrawFrames ? [trialFile] : []), ...figureFiles.keys()]);
+const objectIDs = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
+const finalClips = objectIDs.map(id=>gridPath(id,'final')).filter(path=>path!==defaultGrid);
 function galleryAssets() {
   if (!canDrawFrames) return warmFiles;
-  const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
-  const movies = [...stageSheets.values()].flatMap(phase => objects.map(id => gridPath(id,phase)));
-  return [...warmFiles, ...movies.filter(path=>!openingFiles.has(path))];
+  const later = [...stageSheets.values()].filter(phase=>phase!=='final')
+    .flatMap(phase=>objectIDs.map(id=>gridPath(id,phase)));
+  return [...finalClips, ...warmFiles, ...later];
 }
 
-// Give the default rotation a little longer, without letting one transfer block entry.
+// One complete default rotation and one playable second per other Final clip.
 const entrance = document.getElementById('entrance');
 const retryOpening = entrance.querySelector('button[type="button"]');
 const openingProgress = entrance.querySelector('progress');
 const prepared = document.getElementById('prepared');
 const canCache = location.protocol !== 'file:' && window.isSecureContext && 'serviceWorker' in navigator;
 const openingCount = openingFiles.size + 1; // Includes the cover group.
-const openingBudget = 5500;
-const entryDeadline = 6800; // From navigation. Reserve the last 200 ms for completion.
+const entryBudget = 6800; // Reserve the last 200 ms for completing and releasing the bar.
+const entryStart = performance.now();
 const loadDefault = canDrawFrames && !saveData && navigator.onLine && location.protocol!=='file:';
 const warmFiles = [...openingFiles].filter(path=>!loadDefault || path!==defaultGrid);
 const defaultReady = () => !loadDefault || finished.has(defaultGrid);
+const pendingFinals = new Set(canCache && loadDefault && !restricted ? finalClips : []);
+const finalCount = pendingFinals.size;
 let startBackground, entryTimer;
 function enterPage() {
   if (!entrance.isConnected) return;
@@ -594,14 +598,13 @@ if (saveData || !entrance.open || !navigator.onLine || location.protocol==='file
   document.addEventListener('keydown',skipOnEscape);
   requestAnimationFrame(paintProgress);
   // A throttled animation loop must not keep the page locked.
-  entryTimer = setTimeout(()=>showProgress(1), Math.max(0,entryDeadline+100-performance.now()));
+  entryTimer = setTimeout(()=>showProgress(1), entryBudget+100);
 }
 
 // Count decoded file bytes, independent of HTTP compression. Reserve the
 // last part of each task for its image, interactive view or video first frame.
 const finished = new Set();
 const openingBytes = {
-  "assets/grid448/O13-final.mp4": 333772,
   "workspace/hand-lite.js": 695998,
   "assets/objects.js?v=2": 3743524,
   "assets/30fps/real/tactile320.mp4": 1626561,
@@ -617,7 +620,8 @@ const openingBytes = {
   "assets/ablation/a.webp": 44880,
   "assets/ablation/b.webp": 36650,
   "assets/ablation/c.webp": 76972,
-  "assets/ablation/d.webp": 82354
+  "assets/ablation/d.webp": 82354,
+  "assets/grid448/final/O13-final.mp4": 312173
 };
 const received = new Map();
 const totalBytes = [...openingFiles].reduce((n,path)=>n+openingBytes[path],0);
@@ -635,11 +639,12 @@ function showProgress(value) {
 function paintProgress(now) {
   if (!entrance.isConnected || shown===1) return;
   // Progress measures the wait for entry. Downloads may finish in the background.
-  const complete=now>=entryDeadline ||
-    (defaultReady() && (restricted || finished.size>=openingCount-2 || now>=openingBudget));
+  const elapsed=Math.max(0,now-entryStart)/entryBudget;
+  const complete=elapsed>=1 ||
+    (defaultReady() && !pendingFinals.size && (restricted || finished.size>=openingCount-2));
   const resources=.9*loadedBytes/totalBytes + .1*finished.size/openingCount;
-  const elapsed=now/entryDeadline;
-  const target=complete ? 1 : Math.max(.95*elapsed,.65*resources+.35*elapsed);
+  const finals=(finalCount-pendingFinals.size+Number(defaultReady()))/(finalCount+1);
+  const target=complete ? 1 : Math.max(.95*elapsed,.45*finals+.25*resources+.30*elapsed);
   const dt=Math.min(64,now-lastPaint);
   lastPaint=now;
   if (motion.matches || target-shown<.00005) showProgress(target);
@@ -679,7 +684,7 @@ async function primeDefaultGrid() {
   fetchingDefault=true;
   for (let attempt=0; attempt<2; attempt++) {
     try {
-      const controlled=navigator.serviceWorker?.controller?.scriptURL.endsWith('media-sw.js?v=16');
+      const controlled=navigator.serviceWorker?.controller?.scriptURL.endsWith('media-sw.js?v=17');
       const response=await fetch(defaultGrid+(attempt?'?retry':''),{priority:'high'});
       if (!response.ok) throw new Error('Default grid HTTP '+response.status);
       const clip=await response.blob();
@@ -758,7 +763,7 @@ if (entrance.isConnected) {
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=16');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=17');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -788,8 +793,13 @@ async function warmGallery() {
   const inventory = await request('inventory');
   if (!inventory) throw new Error('Cache unavailable');
   inventory.forEach(path => {if (!path.endsWith('?prefix')) cached.add(path)});
+  // Prefixes are committed by the worker only after checking the exact byte range.
   const assets = galleryAssets();
-  const queue = assets.filter(path => !cached.has(path));
+  const queue = assets.filter(path => {
+    const ready=cached.has(path) || (pendingFinals.has(path) && inventory.includes(path+'?prefix'));
+    if (ready) pendingFinals.delete(path);
+    return !ready;
+  });
   const retried = new Set();
   const through = new Map();
   let round = 1;
@@ -864,15 +874,17 @@ async function warmGallery() {
     if (buffering()) return defer(250);
     // Give active first-round transfers the spare bandwidth, but don't wait
     // on a silent connection. User selections bypass this pump.
-    if (running && !openingFiles.has(queue[0]) && performance.now()-lastOpeningPacket<750) {
+    if (running && !openingFiles.has(queue[0]) && !pendingFinals.has(queue[0]) &&
+        performance.now()-lastOpeningPacket<750) {
       return defer(200);
     }
     const watching = !demo.paused || (inView && grid && !grid.paused) || !trialMovie.paused;
-    // On slower links, let the default clip and first preview sheets get ahead.
-    const openingLimit = slow && fetchingDefault ? 2 : 5;
+    // The default has its own high-priority request. Start the first Final round
+    // during the bar, before the other panels and the remaining three stages.
+    const openingLimit = pendingFinals.size ? (slow ? (fetchingDefault ? 2 : 3) : 8) : 5;
     const limit = entrance.isConnected ? openingLimit : watching ? 1 : parallel;
     while (queue.length && running < limit) {
-      if (entrance.isConnected && !openingFiles.has(queue[0])) return;
+      if (entrance.isConnected && !openingFiles.has(queue[0]) && !pendingFinals.has(queue[0])) return;
       const path = queue.shift();
       running++;
       const partial = round<6 && !openingFiles.has(path) && path!==gridURL;
@@ -880,9 +892,11 @@ async function warmGallery() {
       request(message).then(saved => {
         running--;
         if (typeof saved==='number') {
+          pendingFinals.delete(path);
           through.set(path,saved);
           failures=0;
         } else if (saved === true) {
+          pendingFinals.delete(path);
           cached.add(path);
           failures = 0;
           prepare(path).catch(openingFailed);
@@ -898,7 +912,11 @@ async function warmGallery() {
           } else openingFailed(path);
         } else {
           queue.push(path);
-          if (saved === false || ++failures >= 3) paused = true;
+          if (!paused && (saved === false || ++failures >= 3)) {
+            paused = true;
+            // A full cache can stop the Final queue before the panels have started.
+            if (pendingFinals.has(path)) prepareWithoutCache();
+          }
         }
         pump();
         refresh();
@@ -942,7 +960,7 @@ async function warmGallery() {
   };
   window.addEventListener('online',pump);
   document.addEventListener('visibilitychange',()=>yieldNetwork());
-  prioritize(nearGallery ? [gridURL,...stageSheets.keys()] : [gridURL]);
+  if (!entrance.isConnected) prioritize(nearGallery ? [gridURL,...stageSheets.keys()] : [gridURL]);
   refresh();
   startBackground = pump;
   pump();
