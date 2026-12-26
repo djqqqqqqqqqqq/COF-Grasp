@@ -205,6 +205,7 @@ const stages = document.querySelector('#grasp-stages');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const tiles = [];
 let defaultSource, fetchingDefault = false;
+let selectionTimer, lastSelection = -Infinity;
 let grid, gridURL, preview, previewURL, selectedSeries, selectedPhase, prioritize, yieldNetwork;
 let inView = false, resumeAt = 0, restoring = false;
 const restricted = limitedData;
@@ -222,7 +223,7 @@ let nearGallery = false;
 function prepareAtlas(path) {
   availableSheets.add(path);
   const phase = stageSheets.get(path);
-  if ((!nearGallery && cached.has(path)) || atlases.has(phase)) return;
+  if ((!nearGallery && phase!=='final' && cached.has(path)) || atlases.has(phase)) return;
   const image = new Image();
   atlases.set(phase,null);
   image.fetchPriority = 'low';
@@ -289,7 +290,7 @@ for (const [col,column] of hands.querySelectorAll('figure').entries()) {
 }
 
 function gridPath(series,phase) {
-  return 'assets/grid30/'+series+'-'+phase+'.mp4';
+  return 'assets/grid448/'+series+'-'+phase+'.mp4';
 }
 function previewPath(series,phase) {
   return 'assets/grid/'+series+'-'+phase+'.webp';
@@ -315,6 +316,8 @@ function paint(tile,time) {
   if (!canvas.classList.contains('decoded')) canvas.classList.add('decoded');
 }
 function releaseGrid() {
+  clearTimeout(selectionTimer);
+  selectionTimer=undefined;
   if (!grid) return;
   const old = grid;
   grid = null;
@@ -390,7 +393,7 @@ function updateRotation() {
   updateGridStatus();
   if (!active || (!play && !tiles.some(t=>t.time))) return grid?.pause();
   if (grid?.error) return;
-  if (fetchingDefault && gridURL===defaultGrid) return;
+  if (selectionTimer || (fetchingDefault && gridURL===defaultGrid)) return;
   if (!grid) loadGrid();
   if (!play) return grid.pause();
   if (restoring || !grid.paused) return;
@@ -443,8 +446,18 @@ function showGrasps() {
   // necessary for reduced motion, paused poses, and a cold start.
   if (!hands.classList.contains('has-preview') && !availableSheets.has(step.dataset.src) &&
       (!cached.has(gridURL) || !eagerGrid || tiles.some(tile=>tile.paused))) loadPreview();
-  // Explicit selections bypass background warming, even just above the viewport.
-  if (previous && eagerGrid && !(fetchingDefault && gridURL===defaultGrid)) loadGrid();
+  // Keep the preview immediate. During a burst, skip opening intermediate decoders.
+  if (previous && eagerGrid) {
+    const now=performance.now();
+    const rapid=now-lastSelection<350;
+    lastSelection=now;
+    if (rapid && !cached.has(gridURL) && gridURL!==defaultGrid) {
+      selectionTimer=setTimeout(()=>{
+        selectionTimer=undefined;
+        if (!grid) loadGrid();
+      },140);
+    } else if (!(fetchingDefault && gridURL===defaultGrid)) loadGrid();
+  }
   updateRotation();
   if (inView) prioritize?.([gridURL, step.dataset.src]);
 }
@@ -466,7 +479,8 @@ const defaultGrid = gridURL;
 const visibility = new IntersectionObserver(entries => {
   const wasVisible = inView;
   inView = entries[entries.length-1].isIntersecting;
-  if (wasVisible && !inView && grid && restoring && !grid.error && gridURL!==defaultGrid) {
+  if (wasVisible && !inView && gridURL!==defaultGrid &&
+      (selectionTimer || (grid && restoring && !grid.error))) {
     releaseGrid();
     yieldNetwork?.(null,gridURL);
   }
@@ -508,9 +522,9 @@ workspaceFrame.addEventListener('load', () => {
 const panels = ['workspace/hand-lite.js','assets/objects.js?v=2'];
 const trialFile = trialMovie.dataset.src;
 const figureFiles = new Map(figures.filter(img=>!img.closest('.no-webgl')).map(img=>[img.dataset.src,img]));
-// Start the composite alongside the default gallery and the two interactive panels.
-const openingFiles = new Set([...(canDrawFrames ? [gridURL, ...panels, trialFile] : panels),
-  ...stageSheets.keys(), ...figureFiles.keys()]);
+// Prioritize the small preview sheets so rapid selections have a local image.
+const openingFiles = new Set([...(canDrawFrames ? [gridURL] : []), ...stageSheets.keys(),
+  ...panels, ...(canDrawFrames ? [trialFile] : []), ...figureFiles.keys()]);
 function galleryAssets() {
   if (!canDrawFrames) return warmFiles;
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
@@ -586,10 +600,10 @@ if (saveData || !entrance.open || !navigator.onLine || location.protocol==='file
 // last part of each task for its image, interactive view or video first frame.
 const finished = new Set();
 const openingBytes = {
-  "assets/grid30/O13-final.mp4": 610660,
+  "assets/grid448/O13-final.mp4": 333772,
   "workspace/hand-lite.js": 695998,
   "assets/objects.js?v=2": 3743524,
-  "assets/30fps/real/tactile480.mp4": 3827892,
+  "assets/30fps/real/tactile320.mp4": 1626561,
   "assets/previews-final.webp": 170164,
   "assets/previews-init.webp": 211226,
   "assets/previews-stage1.webp": 178104,
@@ -664,7 +678,7 @@ async function primeDefaultGrid() {
   fetchingDefault=true;
   for (let attempt=0; attempt<2; attempt++) {
     try {
-      const controlled=navigator.serviceWorker?.controller;
+      const controlled=navigator.serviceWorker?.controller?.scriptURL.endsWith('media-sw.js?v=15');
       const response=await fetch(defaultGrid+(attempt?'?retry':''),{priority:'high'});
       if (!response.ok) throw new Error('Default grid HTTP '+response.status);
       const clip=await response.blob();
@@ -743,7 +757,7 @@ if (entrance.isConnected) {
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=14');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=15');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {
@@ -853,7 +867,9 @@ async function warmGallery() {
       return defer(200);
     }
     const watching = !demo.paused || (inView && grid && !grid.paused) || !trialMovie.paused;
-    const limit = entrance.isConnected ? 5 : watching ? 1 : parallel;
+    // On slower links, let the default clip and first preview sheets get ahead.
+    const openingLimit = slow && fetchingDefault ? 2 : 5;
+    const limit = entrance.isConnected ? openingLimit : watching ? 1 : parallel;
     while (queue.length && running < limit) {
       if (entrance.isConnected && !openingFiles.has(queue[0])) return;
       const path = queue.shift();
