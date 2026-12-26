@@ -515,16 +515,18 @@ function galleryAssets() {
   return [...openingFiles, ...movies.filter(path=>!openingFiles.has(path))];
 }
 
-// The page waits for the first selection, not the other 87 rotations or the Demo.
+// Leave up to two first-round items to finish behind their embedded previews.
 const entrance = document.getElementById('entrance');
 const retryOpening = entrance.querySelector('button[type="button"]');
 const openingProgress = entrance.querySelector('progress');
 const prepared = document.getElementById('prepared');
 const canCache = location.protocol !== 'file:' && window.isSecureContext && 'serviceWorker' in navigator;
-let startBackground, retryTimer;
+const openingCount = openingFiles.size + 1; // Includes the cover group.
+const entryDeadline = 5500; // Measured from navigation, including script download.
+let startBackground, entryTimer;
 function enterPage() {
   if (!entrance.isConnected) return;
-  clearTimeout(retryTimer);
+  clearTimeout(entryTimer);
   document.removeEventListener('keydown',skipOnEscape);
   entrance.remove();
   syncBuffer();
@@ -539,10 +541,6 @@ function skipOnEscape(event) {
       (document.activeElement===skip || (!entrance.contains(document.activeElement) && !event.shiftKey));
     (toRetry ? retryOpening : skip).focus();
   }
-}
-function allowRetryIfStalled() {
-  clearTimeout(retryTimer);
-  retryTimer = setTimeout(()=>{ retryOpening.hidden=false; },15000);
 }
 if (restricted || !entrance.open || !navigator.onLine || location.protocol==='file:') {
   enterPage();
@@ -569,7 +567,8 @@ if (restricted || !entrance.open || !navigator.onLine || location.protocol==='fi
     if (entrance.isConnected && entrance.open) location.reload();
   };
   document.addEventListener('keydown',skipOnEscape);
-  allowRetryIfStalled();
+  // Do not depend on a final network message or a running animation loop.
+  entryTimer = setTimeout(enterPage, Math.max(0,entryDeadline + 150 - performance.now()));
 }
 
 // Count decoded file bytes, independent of HTTP compression. Reserve the
@@ -596,25 +595,25 @@ const openingBytes = {
 };
 const received = new Map();
 const totalBytes = [...openingFiles].reduce((n,path)=>n+openingBytes[path],0);
-openingProgress.max = openingFiles.size + 1;
 let loadedBytes=0, shown=0, frame=0, lastPaint=0;
 function paintProgress(now) {
   frame=0;
   if (!entrance.isConnected) return;
-  const complete=finished.size===openingProgress.max;
-  const target=complete ? 1 : .9*loadedBytes/totalBytes + .1*finished.size/openingProgress.max;
+  // The bar describes the wait for the page, not the fraction of the library cached.
+  const complete=finished.size>=openingCount-2 || now>=entryDeadline;
+  const resources=.9*loadedBytes/totalBytes + .1*finished.size/openingCount;
+  const target=complete ? 1 : .65*resources + .35*now/entryDeadline;
   const dt=Math.min(64,now-lastPaint);
   lastPaint=now;
-  // Smooth only between actual reports. Never advance while the network stalls.
   if (motion.matches || target-shown<.00005) shown=target;
   else if (complete) shown=Math.min(1,shown+dt/130);
   else shown+=(target-shown)*(1-Math.exp(-dt/170));
   if (shown>=.0001) {
-    openingProgress.value=shown*openingProgress.max;
+    openingProgress.value=shown;
     prepared.textContent=(100*shown).toFixed(2)+'%';
   }
   if (complete && shown===1) requestAnimationFrame(enterPage);
-  else if (target>shown) frame=requestAnimationFrame(paintProgress);
+  else frame=requestAnimationFrame(paintProgress);
 }
 function noteBytes(path,count) {
   if (!entrance.isConnected || !openingFiles.has(path)) return;
@@ -623,13 +622,11 @@ function noteBytes(path,count) {
   if (loaded<=previous) return;
   loadedBytes+=loaded-previous;
   received.set(path,loaded);
-  allowRetryIfStalled();
   if (!frame) frame=requestAnimationFrame(paintProgress);
 }
 function readyForEntry(path) {
-  if (!entrance.isConnected) return;
-  allowRetryIfStalled();
   finished.add(path);
+  if (!entrance.isConnected) return;
   noteBytes(path,openingBytes[path]);
   if (!frame) frame=requestAnimationFrame(paintProgress);
 }
@@ -696,11 +693,15 @@ async function warmGallery() {
     }));
   }
   const registration = await navigator.serviceWorker.ready;
+  let lastOpeningPacket = -Infinity;
   function request(path) {
     return new Promise(resolve => {
       const {port1,port2} = new MessageChannel();
       port1.onmessage = ({data}) => {
-        if (typeof data?.loaded==='number') return noteBytes(path.opening,data.loaded);
+        if (typeof data?.loaded==='number') {
+          lastOpeningPacket = performance.now();
+          return noteBytes(path.opening,data.loaded);
+        }
         port1.close();
         resolve(data);
       };
@@ -737,6 +738,8 @@ async function warmGallery() {
     }
   };
   const visible = new Set();
+  // A hidden method panel can have layout for its first draw without being on screen.
+  const onStage = element => visible.has(element) && !element.closest('[hidden]');
   function lowBuffer(video) {
     if (video.error || video.ended) return false;
     if (video.seeking || video.readyState < 3) return true;
@@ -753,8 +756,9 @@ async function warmGallery() {
     if (inView && grid && !grid.error && (restoring || (!grid.paused && lowBuffer(grid)))) return true;
     if (!trialMovie.paused && lowBuffer(trialMovie)) return true;
     for (const element of visible) {
+      if (!onStage(element)) continue;
       if (element === model && model.getAttribute('aria-busy') === 'true') return true;
-      if (element === workspaceFrame && !workspaceFrame.matches('[height], [data-loaded]')) return true;
+      if (element === workspaceFrame && workspaceFrame.hasAttribute('src') && !workspaceFrame.matches('[height], [data-loaded]')) return true;
       if (element.tagName === 'IMG' && !element.complete) return true;
     }
     return false;
@@ -781,6 +785,11 @@ async function warmGallery() {
     }
     if (!queue.length) return refresh();
     if (buffering()) return defer(250);
+    // Give active first-round transfers the spare bandwidth, but don't wait
+    // on a silent connection. User selections bypass this pump.
+    if (running && !openingFiles.has(queue[0]) && performance.now()-lastOpeningPacket<750) {
+      return defer(200);
+    }
     const watching = !demo.paused || (inView && grid && !grid.paused) || !trialMovie.paused;
     const limit = entrance.isConnected ? 5 : watching ? 1 : parallel;
     while (queue.length && running < limit) {
@@ -788,7 +797,7 @@ async function warmGallery() {
       const path = queue.shift();
       running++;
       const partial = round<6 && !openingFiles.has(path) && path!==gridURL;
-      const message=entrance.isConnected ? {opening:path} : partial ? {grid:path,seconds:round} : path;
+      const message=openingFiles.has(path) ? {opening:path} : partial ? {grid:path,seconds:round} : path;
       request(message).then(saved => {
         running--;
         if (typeof saved==='number') {
@@ -823,8 +832,8 @@ async function warmGallery() {
       if (isIntersecting) visible.add(target);
       else visible.delete(target);
     }
-    if (buffering()) yieldNetwork(visible.has(model) ? panels[1] :
-      visible.has(workspaceFrame) ? panels[0] : inView ? gridURL :
+    if (buffering()) yieldNetwork(onStage(model) ? panels[1] :
+      onStage(workspaceFrame) ? panels[0] : inView ? gridURL :
       entries.find(e=>e.isIntersecting && e.target.tagName==='IMG')?.target.dataset.src);
   });
   for (const el of [model, workspaceFrame,...figures]) {
@@ -860,7 +869,7 @@ async function warmGallery() {
   pump();
 }
 function prepareWithoutCache() {
-  if (!entrance.isConnected) return;
+  if (restricted || !navigator.onLine || location.protocol==='file:') return;
   for (const path of openingFiles) prepare(path).catch(openingFailed);
 }
 if (canCache) warmGallery().catch(prepareWithoutCache);

@@ -316,8 +316,8 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 .still img {display:block; width:100%; height:100%; object-fit:contain}
 #method-5 {position:relative; margin-top:21px}
 #method {position:relative}
-/* Give both interactive canvases their real dimensions for the first draw. */
-body:has(#entrance[open]) :is(#method-3,#method-5)[hidden] {
+/* Late panels still need a real layout for their first draw after entry. */
+#method-3[hidden]:has(.scene .still), #method-5[hidden]:has(iframe[src]:not([height])) {
   display:block !important; position:absolute; inset:0 0 auto; visibility:hidden; pointer-events:none
 }
 #method-5 iframe {margin-top:0}
@@ -373,15 +373,21 @@ body:has(#entrance[open]) :is(#method-3,#method-5)[hidden] {
   .progressive:not(:has(> .still)) > img {animation:reveal-video 130ms ease-out}
 }
 
-/* No timed dismissal. The native form can also close the cover without JS. */
+/* If the deferred script itself stalls, release the page and scrolling together. */
 #entrance {display:none}
 @media screen and (scripting:enabled) {
-  html:has(#entrance[open]) {overflow:hidden; scrollbar-gutter:stable}
+  html:has(#entrance[open]) {
+    --entry-limit:5.7s; overflow:hidden; scrollbar-gutter:stable;
+    animation:unlock-scroll 0s var(--entry-limit) forwards
+  }
   html:has(#entrance[open] #prepared:empty) {scrollbar-gutter:auto}
   #entrance[open] {
     position:fixed; inset:0; z-index:10; display:grid; place-items:center;
-    width:100%; height:100%; margin:0; border:0; padding:0; background:#fff
+    width:100%; height:100%; margin:0; border:0; padding:0; background:#fff;
+    animation:release-page 0s var(--entry-limit) forwards
   }
+  @keyframes unlock-scroll {to {overflow:visible}}
+  @keyframes release-page {to {visibility:hidden; pointer-events:none}}
 }
 .arrival {width:min(310px,82vw); text-align:center; color:#15191f}
 .arrival strong {
@@ -398,11 +404,10 @@ body:has(#entrance[open]) :is(#method-3,#method-5)[hidden] {
 #prepared:empty {position:fixed; inset:0; justify-content:center; pointer-events:none}
 #prepared:empty::before {width:32px; height:32px}
 .arrival:has(button[type="button"]:not([hidden])) #prepared:empty {display:none}
-/* Keep keyboard access and let the native skip action surface if scripts stall. */
+/* Keep the initial spinner alone unless the skip action has keyboard focus. */
 .arrival:has(#prepared:empty):has(> button[hidden]) button[type="submit"]:not(:focus-visible) {
-  animation:initial-skip 0s 10s backwards
+  clip-path:inset(50%)
 }
-@keyframes initial-skip {from {clip-path:inset(50%)}}
 .arrival progress {display:block; flex:1; min-width:0; height:6px; margin:0; accent-color:#10a7df;
   appearance:none; border:0; border-radius:6px; overflow:hidden; background:#e1e6eb}
 .arrival progress::-webkit-progress-bar {background:#e1e6eb}
