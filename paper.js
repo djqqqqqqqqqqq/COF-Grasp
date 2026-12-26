@@ -518,14 +518,15 @@ function galleryAssets() {
   return [...warmFiles, ...movies.filter(path=>!openingFiles.has(path))];
 }
 
-// The time budget applies to optional assets. Keep the first rotation playable.
+// Give the default rotation a little longer, without letting one transfer block entry.
 const entrance = document.getElementById('entrance');
 const retryOpening = entrance.querySelector('button[type="button"]');
 const openingProgress = entrance.querySelector('progress');
 const prepared = document.getElementById('prepared');
 const canCache = location.protocol !== 'file:' && window.isSecureContext && 'serviceWorker' in navigator;
 const openingCount = openingFiles.size + 1; // Includes the cover group.
-const entryDeadline = 5500; // Measured from navigation, including script download.
+const openingBudget = 5500;
+const entryDeadline = 6800; // From navigation. Reserve the last 200 ms for completion.
 const loadDefault = canDrawFrames && !saveData && navigator.onLine && location.protocol!=='file:';
 const warmFiles = [...openingFiles].filter(path=>!loadDefault || path!==defaultGrid);
 const defaultReady = () => !loadDefault || finished.has(defaultGrid);
@@ -576,12 +577,9 @@ if (saveData || !entrance.open || !navigator.onLine || location.protocol==='file
     if (entrance.isConnected && entrance.open) location.reload();
   };
   document.addEventListener('keydown',skipOnEscape);
-  entryTimer = setTimeout(()=>{
-    if (defaultReady()) return enterPage();
-    // Keep the explicit skip action, without a frozen near-complete percentage.
-    entrance.dataset.waiting='';
-    prepared.textContent='';
-  }, Math.max(0,entryDeadline + 150 - performance.now()));
+  requestAnimationFrame(paintProgress);
+  // A throttled animation loop must not keep the page locked.
+  entryTimer = setTimeout(()=>showProgress(1), Math.max(0,entryDeadline+100-performance.now()));
 }
 
 // Count decoded file bytes, independent of HTTP compression. Reserve the
@@ -608,29 +606,31 @@ const openingBytes = {
 };
 const received = new Map();
 const totalBytes = [...openingFiles].reduce((n,path)=>n+openingBytes[path],0);
-let loadedBytes=0, shown=0, frame=0, lastPaint=0;
-function paintProgress(now) {
-  frame=0;
-  if (!entrance.isConnected) return;
-  // The bar describes the wait for the page, not the fraction of the library cached.
-  if (entrance.hasAttribute('data-waiting')) {
-    if (defaultReady()) enterPage();
-    return;
+let loadedBytes=0, shown=0, lastPaint=0;
+function showProgress(value) {
+  if (!entrance.isConnected || value<=shown) return;
+  shown=value;
+  openingProgress.value=shown;
+  prepared.textContent=(100*shown).toFixed(2)+'%';
+  if (shown===1) {
+    clearTimeout(entryTimer);
+    entryTimer=setTimeout(enterPage,90);
   }
-  const complete=defaultReady() && (restricted || finished.size>=openingCount-2 || now>=entryDeadline);
+}
+function paintProgress(now) {
+  if (!entrance.isConnected || shown===1) return;
+  // Progress measures the wait for entry. Downloads may finish in the background.
+  const complete=now>=entryDeadline ||
+    (defaultReady() && (restricted || finished.size>=openingCount-2 || now>=openingBudget));
   const resources=.9*loadedBytes/totalBytes + .1*finished.size/openingCount;
-  const target=complete ? 1 : .65*resources + .35*Math.min(1,now/entryDeadline);
+  const elapsed=now/entryDeadline;
+  const target=complete ? 1 : Math.max(.95*elapsed,.65*resources+.35*elapsed);
   const dt=Math.min(64,now-lastPaint);
   lastPaint=now;
-  if (motion.matches || target-shown<.00005) shown=target;
-  else if (complete) shown=Math.min(1,shown+dt/130);
-  else shown+=(target-shown)*(1-Math.exp(-dt/170));
-  if (shown>=.0001) {
-    openingProgress.value=shown;
-    prepared.textContent=(100*shown).toFixed(2)+'%';
-  }
-  if (complete && shown===1) requestAnimationFrame(enterPage);
-  else frame=requestAnimationFrame(paintProgress);
+  if (motion.matches || target-shown<.00005) showProgress(target);
+  else if (complete) showProgress(Math.min(1,shown+dt/130));
+  else showProgress(shown+(target-shown)*(1-Math.exp(-dt/170)));
+  if (shown<1) requestAnimationFrame(paintProgress);
 }
 function noteBytes(path,count) {
   if (!entrance.isConnected || !openingFiles.has(path)) return;
@@ -639,13 +639,11 @@ function noteBytes(path,count) {
   if (loaded<=previous) return;
   loadedBytes+=loaded-previous;
   received.set(path,loaded);
-  if (!frame) frame=requestAnimationFrame(paintProgress);
 }
 function readyForEntry(path) {
   finished.add(path);
   if (!entrance.isConnected) return;
   noteBytes(path,openingBytes[path]);
-  if (!frame) frame=requestAnimationFrame(paintProgress);
 }
 function openingFailed(reason) {
   if (!entrance.isConnected) return;

@@ -396,7 +396,7 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 #prepared:empty::before {width:32px; height:32px}
 .arrival:has(button[type="button"]:not([hidden])) #prepared:empty {display:none}
 /* Keep the initial spinner alone unless the skip action has keyboard focus. */
-#entrance:not([data-waiting]) .arrival:has(#prepared:empty):has(> button[hidden]) button[type="submit"]:not(:focus-visible) {
+.arrival:has(#prepared:empty):has(> button[hidden]) button[type="submit"]:not(:focus-visible) {
   clip-path:inset(50%)
 }
 .arrival progress {display:block; flex:1; min-width:0; height:6px; margin:0; accent-color:#10a7df;
