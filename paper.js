@@ -678,7 +678,7 @@ async function primeDefaultGrid() {
   fetchingDefault=true;
   for (let attempt=0; attempt<2; attempt++) {
     try {
-      const controlled=navigator.serviceWorker?.controller?.scriptURL.endsWith('media-sw.js?v=15');
+      const controlled=navigator.serviceWorker?.controller?.scriptURL.endsWith('media-sw.js?v=16');
       const response=await fetch(defaultGrid+(attempt?'?retry':''),{priority:'high'});
       if (!response.ok) throw new Error('Default grid HTTP '+response.status);
       const clip=await response.blob();
@@ -757,7 +757,7 @@ if (entrance.isConnected) {
 }
 
 async function warmGallery() {
-  const installed = await navigator.serviceWorker.register('./media-sw.js?v=15');
+  const installed = await navigator.serviceWorker.register('./media-sw.js?v=16');
   const next = installed.installing || installed.waiting;
   if (next && next.state!=='activated') {
     await new Promise(resolve => next.addEventListener('statechange', () => {

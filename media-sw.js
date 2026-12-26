@@ -191,11 +191,13 @@ function getAsset(path,client,background=false,seconds=6,progress) {
         headers.delete('Content-Encoding');
         headers.delete('Content-Length');
       }
+      const sheetSize=atlas.test(path) ? Number(headers.get('Content-Length')) : 0;
       let loaded=0, last=0;
       const stream = copy.body.pipeThrough(new TransformStream({
         transform(chunk,controller) {
           controller.enqueue(chunk);
           loaded+=chunk.byteLength;
+          if (sheetSize>0 && sheetSize-loaded<=32768) item.finishingAtlas=true;
           const now=performance.now();
           if (now-last>=50 || loaded===chunk.byteLength) {
             last=now;
@@ -283,6 +285,8 @@ self.addEventListener('message', event => {
   if (data?.type === 'yield') {
     for (const [path, item] of pending) {
       if (!item.clients.has(source.id) || item.clients.size > 1 || path === data.keep) continue;
+      // Keep the last 32 KiB of a gallery preview when switching grids.
+      if (item.finishingAtlas && grids.test(data.keep)) continue;
       if (item.foreground && !(path === data.discard && grids.test(path))) continue;
       pending.delete(path);
       item.controller.abort();
