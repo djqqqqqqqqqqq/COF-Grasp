@@ -168,8 +168,8 @@ figure img, figure video {display: block; width: 100%; height: auto}
 .real-clip {min-width: 0; text-align: center; font-size: 15px; font-weight: 600}
 .frame {position: relative; display: block; margin-bottom: 6px}
 .frame.trim {overflow: hidden}
-.frame video {display: block; width: 100%; height: auto; aspect-ratio: 1}
-.frame.trim video:not(:fullscreen) {transform-origin: top left; transform: scale(1.01)}
+.frame canvas {display: block; width: 100%; height: auto; aspect-ratio: 1}
+
 .frame button {position: absolute; inset: 0; width: 100%; height: 100%}
 .play-hand {pointer-events: none}
 .frame button::before, .frame button::after, .play-hand::after {content: ""}
@@ -327,7 +327,6 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 #method-5 iframe[height] ~ .still {display:none}
 @media(max-width:870px) {#method-5 iframe:not([height]) {height:424px}}
 @media(max-width:669px) {#method-5 iframe:not([height]) {height:calc(380px + clamp(280px,80vw,351px))}}
-.frame.trim .still {transform-origin:top left; transform:scale(1.01)}
 
 /* One small, non-blocking status per request. No blur over moving content. */
 .hands, .charts, .real-clips {position:relative}
@@ -348,16 +347,14 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 }
 @keyframes show-status {from {opacity:0; transform:translateY(3px)}}
 @media screen {
-  :is(.progressive,.hands,.film,.frame,.real-clips)[aria-busy="true"] > .load-indicator,
+  :is(.progressive,.hands,.film,.real-clips)[aria-busy="true"] > .load-indicator,
   .charts:has(.progressive[aria-busy="true"]) > .load-indicator,
   .scene:has(> .still) > .load-indicator,
   #method-5:has(> iframe:not([height], [data-loaded])) > .load-indicator {display:inline-flex}
 }
 .progressive > .load-indicator {top:auto; bottom:12px; translate:-50% 0}
 .hands > .load-indicator, .charts > .load-indicator {top:8px; translate:-50% 0}
-.frame > .load-indicator {font-size:13px; gap:6px; padding:7px 10px}
 .real-clips[aria-busy="true"] > .load-indicator {top:10px; translate:-50% 0; font-size:14px}
-.frame[aria-busy="true"] button::before, .frame[aria-busy="true"] button::after,
 .film[aria-busy="true"] .start span {opacity:0}
 @media (prefers-reduced-motion:reduce) {
   .load-indicator {animation-duration:0s}

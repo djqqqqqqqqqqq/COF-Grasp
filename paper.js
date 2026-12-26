@@ -194,7 +194,9 @@ const tiles = [];
 let grid, gridURL, preview, previewURL, selectedSeries, selectedPhase, prioritize, yieldNetwork;
 let inView = false, resumeAt = 0, restoring = false;
 const restricted = limitedData;
-const eagerGrid = !motion.matches && !saveData;
+const trialMovie = document.getElementById('trials');
+const canDrawFrames = typeof trialMovie.requestVideoFrameCallback === 'function';
+const eagerGrid = canDrawFrames && !motion.matches && !saveData;
 
 // Download sheets only on spare bandwidth. Decode the cached previews near
 // the gallery, leaving the first inline pose available even on a slow network.
@@ -256,6 +258,10 @@ for (const [col,column] of hands.querySelectorAll('figure').entries()) {
     const ctx = canvas.getContext('2d', {alpha:false});
     const tile = {row,col,cell,button,toggle,canvas,ctx,name:caption.textContent,time:0};
     tiles.push(tile);
+    if (!canDrawFrames) {
+      button.disabled = toggle.hidden = true;
+      continue;
+    }
     button.onclick = () => {
       if (grid?.error) releaseGrid();
       else tile.paused = !tile.paused;
@@ -405,7 +411,7 @@ function showGrasps() {
     const {button,canvas,cell,name,row} = tile;
     const hand = button.dataset.hand;
     const slot = view[hand][row];
-    if (reset) tile.paused = motion.matches;
+    if (reset) tile.paused = !canDrawFrames || motion.matches;
     if (changed) tile.time = 0;
     canvas.classList.remove('decoded');
     button.dataset.slot = slot;
@@ -482,16 +488,18 @@ for (const group of document.querySelectorAll('.switches')) {
   });
 }
 
-const clips = [...document.querySelectorAll('.real-clips video')];
 // The iframe loads its scripts with defer. Keep its preview until the first
 // size message, but release the network even when a script failed to load.
 const workspaceFrame = document.getElementById('finger-workspace');
 workspaceFrame.addEventListener('load', () => workspaceFrame.setAttribute('data-loaded',''));
 const panels = ['workspace/hand.js','assets/objects.js?v=2'];
-const trialFiles = new Map(clips.map(video => [video.dataset.src,video]));
+const trialFile = trialMovie.dataset.src;
 const figureFiles = new Map(figures.filter(img=>!img.closest('.no-webgl')).map(img=>[img.dataset.src,img]));
-const openingFiles = new Set([gridURL, ...panels, ...stageSheets.keys(), ...figureFiles.keys(), ...trialFiles.keys()]);
+// Start the composite alongside the default gallery and the two interactive panels.
+const openingFiles = new Set([...(canDrawFrames ? [gridURL, ...panels, trialFile] : panels),
+  ...stageSheets.keys(), ...figureFiles.keys()]);
 function galleryAssets() {
+  if (!canDrawFrames) return [...openingFiles];
   const objects = [...document.querySelectorAll('[data-object]')].map(b => b.dataset.series);
   const movies = [...stageSheets.values()].flatMap(phase => objects.map(id => gridPath(id,phase)));
   return [...openingFiles, ...movies.filter(path=>!openingFiles.has(path))];
@@ -561,7 +569,7 @@ async function warmGallery() {
   function prepare(path) {
     if (stageSheets.has(path)) prepareAtlas(path);
     if (figureFiles.has(path)) loadFigure(figureFiles.get(path),false);
-    if (trialFiles.has(path)) loadTrial(trialFiles.get(path));
+    if (path===trialFile) loadTrials();
     if (path === panels[0]) workspaceFrame.loading = 'eager';
     if (path === panels[1]) document.dispatchEvent(new Event('objects-ready'));
     if (path === gridURL && eagerGrid && !grid && !document.hidden) loadGrid();
@@ -614,7 +622,7 @@ async function warmGallery() {
     if (!entrance.isConnected && onScreen && (pendingPlay || waitingForPlayer ||
         ((!demo.paused || (!started && stream && !limitedData)) && lowBuffer(demo)))) return true;
     if (inView && grid && !grid.error && (restoring || (!grid.paused && lowBuffer(grid)))) return true;
-    if (waitingForTrials || clips.some(v => !v.paused && lowBuffer(v))) return true;
+    if (!trialMovie.paused && lowBuffer(trialMovie)) return true;
     for (const element of visible) {
       if (element === model && model.getAttribute('aria-busy') === 'true') return true;
       if (element === workspaceFrame && !workspaceFrame.matches('[height], [data-loaded]')) return true;
@@ -635,7 +643,7 @@ async function warmGallery() {
   function pump() {
     if (timer || paused || document.hidden || !navigator.onLine || !queue.length) return;
     if (buffering()) return defer(250);
-    const watching = !demo.paused || (inView && grid && !grid.paused) || clips.some(v => !v.paused);
+    const watching = !demo.paused || (inView && grid && !grid.paused) || !trialMovie.paused;
     // While the cover is up, one slow file must not block the other groups.
     const limit = watching ? 1 : entrance.isConnected ? (slow ? 2 : 4) : parallel;
     while (queue.length && running < limit) {
@@ -680,9 +688,9 @@ async function warmGallery() {
     yieldNetwork(target);
     if (target) prepare(target);
   },true);
-  for (const media of [demo,...clips]) {
+  for (const media of [demo,trialMovie]) {
     for (const name of ['play','waiting','seeking']) {
-      media.addEventListener(name,()=>yieldNetwork());
+      media.addEventListener(name,()=>yieldNetwork(media===trialMovie ? trialFile : null));
     }
   }
   toggle.onclick = () => {
@@ -706,89 +714,76 @@ if (canCache) {
   });
 }
 
-// Keep the original clips and individual controls, starting the group together.
-const trials = document.querySelector('.real-clips');
-const autoTrials = !restricted && !motion.matches;
-const stopped = new Set(autoTrials ? [] : clips);
-let trialsVisible = false;
-let waitingForTrials = false;
-const trialStatus = trials.querySelector('.load-indicator');
-function loadTrial(video) {
-  if (video.hasAttribute('src')) return;
-  video.preload = 'auto';
-  video.src = video.dataset.src;
-}
-function playTrial(video) {
-  loadTrial(video);
-  video.play().catch(error => {
-    if (error.name !== 'AbortError') stopped.add(video);
-  });
-}
-// A late clip joins the same start, never a timer-based second wave.
-// The individual controls stay live while the group is preparing.
-function syncTrials() {
-  const active = trialsVisible && !document.hidden;
-  const pending = active && autoTrials ?
-    clips.filter(v=>!stopped.has(v) && !v.error && v.readyState<3) : [];
-  if (pending.length) {
-    if (!waitingForTrials) {
-      waitingForTrials = true;
-      trials.setAttribute('aria-busy','true');
-      yieldNetwork?.();
-      for (const video of pending) loadTrial(video);
-    }
-    trialStatus.textContent = 'Loading videos · '+(clips.length-pending.length)+' / '+clips.length;
-    return;
-  }
-  waitingForTrials = false;
-  trials.removeAttribute('aria-busy');
-  for (const video of clips) {
-    const play = active && !stopped.has(video) && !video.error;
-    if (play && video.paused) playTrial(video);
-    else if (!play && !video.paused) video.pause();
-  }
-}
-function tryStartTrials() {
-  if (waitingForTrials) syncTrials();
-}
-for (const video of clips) {
-  video.addEventListener('canplay',tryStartTrials);
-  video.addEventListener('error',tryStartTrials);
-  watchPlayback(video);
-  const button = video.nextElementSibling;
-  // The browser may clear the native poster as soon as play() is requested.
-  const cover = new Image();
-  cover.alt = '';
-  cover.className = 'still';
-  cover.src = video.poster;
-  button.before(cover);
-  video.addEventListener('playing',()=>cover.remove(),{once:true});
-  video.controls = false;
-  video.muted = true;
-  button.hidden = false;
+// All ten crops share a single decoder and timeline, as in the grasp gallery.
+const trialTiles = [...trialMovie.parentElement.querySelectorAll('.frame')].map((frame,i) => {
+  const canvas = frame.querySelector('canvas');
+  const button = frame.querySelector('button');
+  const tile = {
+    canvas, button, ctx:canvas.getContext('2d',{alpha:false}), cover:frame.querySelector('.still'),
+    label:button.getAttribute('aria-label').slice(5), paused:restricted || motion.matches,
+    x:(i%5)*720, y:Math.floor(i/5)*720
+  };
+  button.hidden = !canDrawFrames;
   button.onclick = () => {
-    if (video.paused) {
-      yieldNetwork?.();
-      stopped.delete(video);
-      if (video.error) video.load();
-      playTrial(video);
-    } else {
-      stopped.add(video);
-      video.pause();
-      tryStartTrials();
-    }
+    if (trialMovie.error) {
+      trialMovie.load();
+      tile.paused = false;
+    } else tile.paused = !tile.paused;
+    syncTrials();
   };
-  video.onplay = video.onpause = () => {
-    button.classList.toggle('playing',!video.paused);
-    button.setAttribute('aria-label',(video.paused?'Play ':'Pause ')+video.getAttribute('aria-label'));
-  };
-}
-const trialVisibility = new IntersectionObserver(entries => {
-  trialsVisible = entries[entries.length-1].isIntersecting;
-  syncTrials();
+  return tile;
 });
-trialVisibility.observe(trials);
-document.addEventListener('visibilitychange',syncTrials);
+let trialsVisible = false;
+function loadTrials() {
+  if (trialMovie.hasAttribute('src')) return;
+  trialMovie.preload = 'auto';
+  trialMovie.src = trialFile;
+}
+function trialControls() {
+  for (const {button,label,paused} of trialTiles) {
+    const playing = !paused && !trialMovie.paused && !trialMovie.error;
+    button.classList.toggle('playing',playing);
+    button.setAttribute('aria-label',(trialMovie.error?'Retry ':playing?'Pause ':'Play ')+label);
+  }
+}
+function syncTrials() {
+  if (!trialsVisible || document.hidden || !trialTiles.some(t=>!t.paused)) {
+    trialMovie.pause();
+  } else if (trialMovie.paused && !trialMovie.error) {
+    loadTrials();
+    trialMovie.play().catch(error=>{
+      if (error.name==='AbortError') return;
+      trialTiles.forEach(t=>t.paused=true);
+      trialControls();
+    });
+  }
+  trialControls();
+}
+function drawTrials() {
+  if (trialsVisible && !document.hidden && trialMovie.readyState>=2) {
+    const side = Math.min(720,Math.ceil(trialTiles[0].canvas.clientWidth*devicePixelRatio));
+    for (const t of trialTiles) {
+      if (t.paused || !side) continue;
+      if (t.canvas.width!==side) t.canvas.height=t.canvas.width=side;
+      t.ctx.drawImage(trialMovie,t.x,t.y,720,720,0,0,side,side);
+      if (t.cover) {
+        t.cover.remove();
+        t.cover=null;
+      }
+    }
+  }
+  trialMovie.requestVideoFrameCallback(drawTrials);
+}
+if (canDrawFrames) {
+  watchPlayback(trialMovie);
+  trialMovie.addEventListener('error',trialControls);
+  trialMovie.requestVideoFrameCallback(drawTrials);
+  new IntersectionObserver(entries=>{
+    trialsVisible=entries[entries.length-1].isIntersecting;
+    syncTrials();
+  }).observe(trialMovie.parentElement);
+  document.addEventListener('visibilitychange',syncTrials);
+}
 
 const workspace = document.getElementById('finger-workspace');
 window.addEventListener('message', event => {
