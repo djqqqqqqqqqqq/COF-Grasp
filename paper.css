@@ -77,7 +77,18 @@ figure img, figure video {display: block; width: 100%; height: auto}
 @media (max-width: 530px) and (hover: none) and (pointer: coarse) {
   .hands .play-hand.playing:not(:active,:focus-visible) {background: rgb(116 116 116 / .18); opacity: .4}
 }
-.hands figcaption {text-align: center; margin: 0 auto; padding-top: 8px; font-weight: 700; color: #111; font-size: var(--grasp-type,16px)}
+/* Keep the hand name on one line even when the final crop is narrower than its label. */
+.hands figcaption {
+  text-align: center;
+  width: 100%;
+  min-width: max-content;
+  align-self: flex-end;
+  margin: 0;
+  padding-top: 8px;
+  font-weight: 700;
+  color: #111;
+  font-size: var(--grasp-type,16px);
+}
 /* Keep the object list separate from the stage controls and the turntables. */
 .objects {
   display: grid;
