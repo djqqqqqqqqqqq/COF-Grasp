@@ -94,8 +94,9 @@ figure img, figure video {display: block; width: 100%; height: auto}
   text-align: center;
   white-space: nowrap;
 }
-/* Inset each final pair by half a column, keeping the same spacing as the full rows. */
-.objects button:is(:nth-last-child(4), :nth-last-child(2)) {grid-column: 2 / span 2}
+/* Center the last two pairs with a little more space between the labels. */
+.objects button:is(:nth-last-child(4), :nth-last-child(2)) {grid-column: 2 / span 2; right: 10%}
+.objects button:is(:nth-last-child(3), :last-child) {left: 10%}
 .objects button::after {
   content: "";
   position: absolute;
@@ -137,20 +138,19 @@ figure img, figure video {display: block; width: 100%; height: auto}
     display: grid;
     grid-template-columns: minmax(0,1fr) calc(min(49vw,788px) * var(--gallery-scale));
     grid-template-rows: auto max-content 1fr auto;
-    column-gap: clamp(24px,3vw,46px);
+    column-gap: 8px;
   }
   #grasps h2 {grid-column: 1 / -1}
   #grasps .objects {
     grid-area: 2 / 1 / 4 / 2;
-    border-right: 1px solid var(--rule);
-    padding-right: 3%;
+    border-right: 1px solid #d2d5d9;
     /* Buttons stay under the pointer when the next object has a different crop. */
-    grid-auto-rows: clamp(45px, 4.6vw, 67px);
+    grid-auto-rows: clamp(48px, 4.8vw, 76px);
     align-content: start;
     align-items: center;
     row-gap: 0;
     margin: 0;
-    font-size: clamp(15px,1.28vw,16px);
+    font-size: clamp(17px,1.55vw,20px);
   }
   #grasps .objects button {height: auto}
   #grasp-stages, .hands, #gallery-cache {grid-column: 2}
