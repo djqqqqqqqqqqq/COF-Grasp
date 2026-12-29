@@ -35,6 +35,9 @@ figure img, figure video {display: block; width: 100%; height: auto}
 .hands {
   --base-span: clamp(min(97vw,360px),48.5vw,740px);
   --frame-span: var(--gallery-width, var(--base-span));
+  --name-size: var(--grasp-type,16px);
+  --name-gap: 8px;
+  padding-bottom: calc(1.5 * var(--name-size) + var(--name-gap));
   --cell-width: calc((var(--frame-span) - 4px) / 3);
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
@@ -77,18 +80,21 @@ figure img, figure video {display: block; width: 100%; height: auto}
 @media (max-width: 530px) and (hover: none) and (pointer: coarse) {
   .hands .play-hand.playing:not(:active,:focus-visible) {background: rgb(116 116 116 / .18); opacity: .4}
 }
-/* Keep the hand name on one line even when the final crop is narrower than its label. */
+/* Video crops can use unequal columns. Keep captions on three fixed centers. */
 .hands figcaption {
-  text-align: center;
-  width: 100%;
-  min-width: max-content;
-  align-self: flex-end;
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
   margin: 0;
-  padding-top: 8px;
   font-weight: 700;
   color: #111;
-  font-size: var(--grasp-type,16px);
+  font-size: var(--name-size);
 }
+.hands figure:first-of-type figcaption {left: calc((100% - 4px) / 6)}
+.hands figure:last-of-type figcaption {left: calc(100% - (100% - 4px) / 6)}
+.hands figcaption, #grasp-stages button {font-size-adjust: ch-width .56}
 /* Keep the object list separate from the stage controls and the turntables. */
 .objects {
   position: relative;
@@ -172,34 +178,45 @@ figure img, figure video {display: block; width: 100%; height: auto}
   .objects button[aria-pressed="true"]::after {outline: 2px solid Highlight}
 }
 #grasp-stages {
+  --dot: 8px;
+  --lead: 4px;
   justify-content: space-between;
-  gap: 4px 6px;
-  width: min(100%, max(400px,48.5vw));
+  flex-wrap: nowrap;
+  gap: 0;
+  width: 100%;
+  padding-inline: var(--start, 0px) var(--end, 0px);
   margin: 16px auto 0;
-  font-size: var(--grasp-type,clamp(15px,1.9vw,17px));
+  font-size: var(--grasp-type,clamp(12px,3.6vw,15px));
 }
 #grasp-stages button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--lead);
+  white-space: nowrap;
   border: 0;
-  padding: 7px 2px;
+  padding: 7px 0;
   line-height: 1.3;
   font-weight: 600;
   color: #575a60;
 }
+#grasp-stages button:first-child {margin-left: calc(-1 * (var(--dot) + var(--lead)))}
 #grasp-stages button::before {
   content: "";
   flex: none;
-  width: 11px;
-  height: 11px;
+  box-sizing: border-box;
+  width: var(--dot);
+  height: var(--dot);
   border: 1.5px solid #adb0b6;
   border-radius: 50%;
 }
 #grasp-stages button:hover, #grasp-stages button[aria-pressed="true"] {color: #101114}
 #grasp-stages button:hover::before {border-color: #555}
-#grasp-stages button[aria-pressed="true"]::before {background: #202124; border-color: #202124; box-shadow: inset 0 0 0 2px white}
+#grasp-stages button[aria-pressed="true"]::before {
+  background: #202124;
+  border-color: #202124;
+  box-shadow: inset 0 0 0 min(2px, var(--dot) / 6) white;
+}
 @media (min-width: 930px) {
   #grasps {
     --gallery-width: min(45.5vw,710px);
@@ -227,25 +244,25 @@ figure img, figure video {display: block; width: 100%; height: auto}
   /* Fit all three poses between the stage controls and captions, without
      stretching the canvases or moving the menu as the crop changes. */
   .hands {
+    --name-gap: 7px;
     --row-limit: calc((8 * var(--row-pitch) - 2.8 * var(--grasp-type) - 30px) / 3);
     --cell-width: min((var(--frame-span) - 4px) / 3, var(--row-limit) * var(--ratio));
     margin-inline: 0;
   }
   .hands figure {margin-top: 5px; gap: 3px}
   .hand-media + .hand-media {margin-top: auto}
-  .hands figcaption {padding-top: 4px}
-  #grasp-stages {width: 100%; padding-inline: 1.5%; margin: 0}
-  #grasp-stages button {gap: clamp(5px,1vw - 4px,8px)}
+  #grasp-stages {margin: 0; --dot: clamp(8px,1.4vw - 5px,13px); --lead: clamp(3px,1.25vw - 9px,8px)}
 }
 @media (max-width: 662px) {
-  #grasp-stages {font-size: clamp(13px,3.65vw,17px); margin-top: 12px}
-  #grasp-stages button {gap: 5px; padding-inline: 0}
-  #grasp-stages button::before {width: 8px; height: 8px; border-width: 1px}
+  #grasp-stages {margin-top: 12px}
+  #grasp-stages button::before {border-width: 1px}
   #grasp-stages button[aria-pressed="true"]::before {box-shadow: inset 0 0 0 1px white}
 }
 @media (max-width: 360px) {
-  #grasp-stages {font-size: clamp(12px,3.6vw,13px); gap: 4px}
-  #grasp-stages button {gap: 3px}
+  #grasp-stages {--dot: 7px; --lead: 3px}
+}
+@media (max-width: 350px) {
+  .hands figcaption {font-size-adjust: ch-width .51}
 }
 /* The first photographic column starts 100 pixels into a 2880 px figure. */
 #fig-9 .progressive {width: calc(100% * 2880 / 2780); margin-left: calc(-100% * 100 / 2780)}
@@ -325,12 +342,23 @@ figure img, figure video {display: block; width: 100%; height: auto}
   --icon: clamp(52px, 18.5%, 112px);
 }
 #method-optimization figure {
+  --dir: to right;
+  --tint: #3d6ecb;
+  --term: #2953a0;
   display: flex;
   align-items: center;
   gap: 3%;
   margin: 0;
+  border-radius: 22px;
+  background: linear-gradient(var(--dir), color-mix(in srgb, var(--tint) 7%, white),
+    color-mix(in srgb, var(--tint) 3%, white) 50%, transparent 94%);
 }
-#method-optimization figure:nth-child(even) {flex-direction: row-reverse}
+#method-optimization figure:nth-child(even) {flex-direction: row-reverse; --dir: to left}
+#method-optimization figure:nth-child(2) {--tint: #d61935; --term: #b51630}
+#method-optimization figure:nth-child(3) {--tint: #e9ac06; --term: #895f00}
+#method-optimization figure:nth-child(4) {--tint: #00a454; --term: #067140}
+#method-optimization figure:nth-child(5) {--tint: #ed7710; --term: #a84e05}
+#method-optimization figure:nth-child(6) {--tint: #677184; --term: #4e586b}
 #method-optimization figcaption {
   flex: 1;
   min-width: 0;
@@ -347,19 +375,30 @@ figure img, figure video {display: block; width: 100%; height: auto}
   font-size: min(4.05cqw, 20px);
   font-weight: 700;
 }
-.pipeline-detail {position: relative; flex: 0 0 var(--icon); aspect-ratio: 1; overflow: hidden}
+/* Only the term before the equality sign takes the diagram's color. */
+#method-optimization semantics > mrow > :first-child {color: var(--term)}
+.pipeline-detail {
+  position: relative;
+  flex: 0 0 var(--icon);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 18%;
+  box-shadow: 0 4px 16px -6px color-mix(in srgb, var(--tint) 28%, transparent);
+}
 @media (min-width: 900px) {
   /* Balance the alternating icons so the equations share one center line. */
-  #method-optimization figure {gap: 12px; --tint: #406dca}
-  #method-optimization figure:nth-child(2) {--tint: #dc263c}
-  #method-optimization figure:nth-child(3) {--tint: #efbc20}
-  #method-optimization figure:nth-child(4) {--tint: #06b864}
-  #method-optimization figure:nth-child(5) {--tint: #f5841c}
-  #method-optimization figure:nth-child(6) {--tint: #999}
+  #method-optimization figure {gap: 12px}
   #method-optimization figure::after {content: ""; flex: 0 0 var(--icon)}
   #method-optimization figcaption {gap: 18px}
   #method-optimization figcaption::before, #method-optimization figcaption::after {content: ""; flex: 1}
-  #method-optimization figcaption::before {height: 1px; background: var(--tint); opacity: .38}
+  #method-optimization figcaption::before {
+    height: 8px;
+    background:
+      radial-gradient(circle, var(--tint) 2px, transparent 3px) right center / 8px 8px no-repeat,
+      linear-gradient(var(--dir), color-mix(in srgb, var(--tint) 18%, white),
+        color-mix(in srgb, var(--tint) 68%, white)) center / calc(100% - 7px) 1px no-repeat;
+  }
+  #method-optimization figure:nth-child(even) figcaption::before {background-position: left, center}
 }
 #method-optimization figure:nth-child(3n+1) {--x: 1570}
 #method-optimization figure:nth-child(3n+2) {--x: 1805}
@@ -472,7 +511,7 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
   .frame button::before, .play-hand {width: 32px; height: 32px}
   .objects button {font-size: clamp(12px, 3.05vw, 14px); --rim: 2.5%}
   .real-clips {grid-template-columns: repeat(2,1fr)}
-  .hands figcaption {font-size: clamp(12px, 3.5vw, 15px)}
+  .hands {--name-size: clamp(12px, 3.5vw, 15px)}
   #fig-9 figcaption {font-size: clamp(12px, 3.8vw, 14px)}
 }
 @media print {

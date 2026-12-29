@@ -202,6 +202,16 @@ for (const group of document.querySelectorAll('.plates')) {
 const uprightSlots = new Set(["O13/allegrohand/03","O13/linkerhand/02","O13/shadowhand/02","O14/allegrohand/03","O14/linkerhand/03","O14/shadowhand/03","O18/allegrohand/01","O18/linkerhand/01","O18/linkerhand/03","O18/shadowhand/02","O19/allegrohand/01","O19/allegrohand/03","O19/linkerhand/03","O19/shadowhand/01","O19/shadowhand/02","O21/allegrohand/02","O21/linkerhand/02","O21/shadowhand/03"]);
 const hands = document.querySelector('.hands');
 const stages = document.querySelector('#grasp-stages');
+// Align the outer stage labels with the hand names, including after font changes.
+const handNames = hands.querySelectorAll('figcaption');
+const alignStages = new ResizeObserver(() => {
+  const bar = stages.getBoundingClientRect();
+  const left = handNames[0].getBoundingClientRect().left;
+  const right = handNames[2].getBoundingClientRect().right;
+  stages.style.setProperty('--start', (left - bar.left) + 'px');
+  stages.style.setProperty('--end', (bar.right - right) + 'px');
+});
+for (const element of [stages, hands, ...handNames]) alignStages.observe(element, {box:'border-box'});
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
 const tiles = [];
 let defaultSource, fetchingDefault = false;
