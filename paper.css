@@ -224,35 +224,38 @@ figure img, figure video {display: block; width: 100%; height: auto}
 /* Use the two icon rows in the paper's 2880 × 1129 pipeline figure. */
 #method .plates {column-gap: 12px}
 #method .plates button {white-space: nowrap}
-.objective {font-size: clamp(14px,4.4vw,23px); margin: 24px auto}
-.optimization-stage {
+#method-optimization {
   display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  grid-template-rows: repeat(3,auto);
+  grid-auto-flow: column;
+  gap: 18px 3%;
+  margin-top: 28px;
+}
+#method-optimization figure {
+  display: flex;
   align-items: center;
-  gap: 20px 5%;
-  margin: 32px auto 0;
-  max-width: 1120px;
+  gap: 2%;
+  margin: 0;
 }
-.optimization-stage + .optimization-stage {border-top: 1px solid var(--rule); padding-top: 30px}
-.stage-diagram h3 {font-size: 21px; font-weight: 600; text-align: center; margin: 0 0 18px}
-.stage-terms {container-type: inline-size}
-.stage-terms math {font-size: min(4.45cqw,21px)}
-.stage-terms math + math {margin-top: 13px}
-.stage-terms p {margin-top: 18px}
-.pipeline-detail {width: min(100%,440px); margin: auto; aspect-ratio: 699/228; overflow: hidden}
-.pipeline-detail.coarse {--y: 267}
-.pipeline-detail.fine {--y: 741}
+#method-optimization figcaption {flex: 1; margin: 0; color: var(--ink); container-type: inline-size}
+#method-optimization math {font-size: min(4.45cqw, 20px)}
+.pipeline-detail {position: relative; flex: 0 0 21%; aspect-ratio: 1; overflow: hidden}
+#method-optimization figure:nth-child(3n+1) {--x: 1570}
+#method-optimization figure:nth-child(3n+2) {--x: 1805}
+#method-optimization figure:nth-child(3n) {--x: 2041}
+#method-optimization figure:nth-child(-n+3) {--y: 267}
+#method-optimization figure:nth-child(n+4) {--y: 741; flex-direction: row-reverse}
 .pipeline-detail img {
-  display: block;
-  width: calc(100% * 2880 / 699);
-  height: auto;
-  transform: translate(calc(-100% * 1570 / 2880),calc(-100% * var(--y) / 1129));
-}
-@media (min-width: 761px) {
-  .optimization-stage + .optimization-stage .stage-diagram {order: 1}
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% * 2880 / 228);
+  transform: translate(calc(-100% * var(--x) / 2880),calc(-100% * var(--y) / 1129));
 }
 @media (max-width: 760px) {
-  .optimization-stage {grid-template-columns: minmax(0,1fr)}
+  #method-optimization {grid-template-columns: minmax(0,1fr); grid-auto-flow: row; max-width: 580px; margin-inline: auto}
+  #method-optimization figure:nth-child(n+4) {flex-direction: row}
 }
 @media (max-width: 850px) {
   #method .plates {font-size: clamp(15px,2.25vw,17px); padding: 0; column-gap: 1.3vw}
