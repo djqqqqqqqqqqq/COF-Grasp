@@ -31,22 +31,23 @@ figure img, figure video {display: block; width: 100%; height: auto}
 .switches button:hover {border-color: #aaa; color: #000}
 .switches button[aria-pressed="true"] {border-color: #000; color: #000; font-weight: 700}
 .plates {justify-content: space-between; padding-inline: 1.5%}
-/* Keep the original initialization framing. Later stages share the enlarged framing. */
+/* Halve the desktop grid without resampling the video or changing its crop.
+   Keep enough room for three hand labels on narrow screens. */
 .hands {
-  --frame-span: min(97vw,1480px);
-  --cell-width: calc((var(--frame-span) - 8px) / 3);
+  --frame-span: clamp(min(97vw,360px),48.5vw,740px);
+  --cell-width: calc((var(--frame-span) - 4px) / 3);
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
   width: var(--frame-span);
   margin-inline: calc((100% - var(--frame-span))/2);
-  gap: 4px;
+  gap: 2px;
 }
-.hands.initial {--frame-span: min(96vw,1380px)}
+.hands.initial {--frame-span: clamp(min(96vw,360px),48vw,690px)}
 @media (min-width: 1024px) {
-  #grasps:has([data-series="O18"][aria-pressed="true"]) .hands.initial {--frame-span: min(98vw,1576px)}
+  #grasps:has([data-series="O18"][aria-pressed="true"]) .hands.initial {--frame-span: min(49vw,788px)}
 }
-.hands figure {margin: 14px 0 0; display: flex; flex-direction: column}
-.hand-media + .hand-media {margin-top: 6px}
+.hands figure {min-width: 0; margin: 14px 0 0; display: flex; flex-direction: column}
+.hand-media + .hand-media {margin-top: 3px}
 .hand-media {position: relative}
 .hands [data-hand] {position: relative; display: block; width: 100%; height: calc(var(--cell-width) / var(--ratio)); cursor: pointer; overflow: hidden}
 .hands canvas {position: absolute; width: var(--cell-width); aspect-ratio: 4/3; top: 50%; left: 50%; translate: -50% 0; pointer-events: none; transform: translateY(calc(-50% + var(--slide))) scale(var(--zoom))}
@@ -74,7 +75,7 @@ figure img, figure video {display: block; width: 100%; height: auto}
 @media (max-width: 530px) and (hover: none) and (pointer: coarse) {
   .hands .play-hand.playing:not(:active,:focus-visible) {background: rgb(116 116 116 / .18); opacity: .4}
 }
-.hands figcaption {text-align: center; margin: auto auto 0; padding-top: 8px; font-weight: 700; color: #111; font-size: 20px}
+.hands figcaption {text-align: center; margin: 0 auto; padding-top: 8px; font-weight: 700; color: #111; font-size: clamp(14px,1.65vw,20px)}
 /* Uniform object labels and single-line captions. */
 .objects {
   display: grid;
@@ -220,6 +221,22 @@ figure img, figure video {display: block; width: 100%; height: auto}
 .model-actions button:hover {color: #000; background: #eee}
 .model-actions svg {width: 19px; height: 19px; fill: currentColor}
 #spin:not(.playing) .stop, #spin.playing .run {display: none}
+/* The middle column of the top row is the same ShadowHand candidate in all four sheets. */
+.stage-example {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  max-width: 940px;
+  padding: 0;
+  margin: 28px auto 0;
+  list-style: none;
+  text-align: center;
+  font-weight: 700;
+}
+.stage-example span {display: block; overflow: hidden; aspect-ratio: 4/3; margin-bottom: 6px}
+.stage-example img {display: block; width: 300%; height: auto; margin-left: -100%}
+@media (max-width: 570px) {
+  .stage-example {grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 16px}
+}
 #correspondences {width: min(100%, 1030px); margin: 28px auto 12px}
 .no-webgl {width: min(100%, 680px)}
 #method-5 iframe {display: block; width: 100%; border: none}
@@ -287,8 +304,6 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
   .plates {gap: 3px 9px; font-size: 16px}
   .switches {margin-top: 16px}
   .objects {font-size: clamp(13px, 1.95vw, 15px)}
-  .hands {gap: 4px}
-  .hands figcaption {font-size: 16px}
   .real-clips {gap: 12px; grid-template-columns: repeat(3,minmax(0,1fr))}
   .real-clip {font-size: 13px}
   figcaption {font-size: 14px}
@@ -314,7 +329,7 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 }
 .still {background:#fff; pointer-events:none}
 .still img {display:block; width:100%; height:100%; object-fit:contain}
-#method-5 {position:relative; margin-top:21px}
+.workspace-view {position:relative; margin-top:21px}
 #method {position:relative}
 /* Late panels still need a real layout for their first draw after entry. */
 #method-3[hidden]:has(.scene .still), #method-5[hidden]:has(iframe[src]:not([height])) {
@@ -351,7 +366,7 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
   :is(.progressive,.hands,.film,.real-clips)[aria-busy="true"] > .load-indicator,
   .charts:has(.progressive[aria-busy="true"]) > .load-indicator,
   .scene:has(> .still) > .load-indicator,
-  #method-5:has(> iframe:not([height], [data-loaded])) > .load-indicator {display:inline-flex}
+  .workspace-view:has(> iframe:not([height], [data-loaded])) > .load-indicator {display:inline-flex}
 }
 .progressive > .load-indicator {top:auto; bottom:12px; translate:-50% 0}
 .charts > .load-indicator {top:8px; translate:-50% 0}
