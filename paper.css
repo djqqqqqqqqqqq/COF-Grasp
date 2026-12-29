@@ -221,21 +221,38 @@ figure img, figure video {display: block; width: 100%; height: auto}
 .model-actions button:hover {color: #000; background: #eee}
 .model-actions svg {width: 19px; height: 19px; fill: currentColor}
 #spin:not(.playing) .stop, #spin.playing .run {display: none}
-/* The middle column of the top row is the same ShadowHand candidate in all four sheets. */
-.stage-example {
-  display: grid;
-  grid-template-columns: repeat(4,minmax(0,1fr));
-  max-width: 940px;
-  padding: 0;
-  margin: 28px auto 0;
-  list-style: none;
-  text-align: center;
-  font-weight: 700;
+/* The two stages and the virtual forces are details of the paper's pipeline figure. */
+#method .plates {column-gap: 12px}
+#method .plates button {white-space: nowrap}
+#method math {font-size: clamp(14px,4.4vw,23px)}
+.objective {margin: 24px auto}
+.optimization-stages, .validation-checks {display: grid; gap: 26px 5%; margin: 25px auto}
+.optimization-stages {grid-template-columns: repeat(2,minmax(0,1fr))}
+.optimization-stages h3 {font-size: 21px; font-weight: 600; text-align: center; margin: 0}
+.pipeline-detail {--w: 699; --h: 228; --x: 1570; aspect-ratio: var(--w)/var(--h); overflow: hidden}
+.pipeline-detail.coarse {--y: 267}
+.pipeline-detail.fine {--y: 741}
+.pipeline-detail.forces {--w: 397; --h: 290; --x: 2448; --y: 137}
+.pipeline-detail img {
+  display: block;
+  width: calc(100% * 2880 / var(--w));
+  height: auto;
+  transform: translate(calc(-100% * var(--x) / 2880),calc(-100% * var(--y) / 1129));
 }
-.stage-example span {display: block; overflow: hidden; aspect-ratio: 4/3; margin-bottom: 6px}
-.stage-example img {display: block; width: 300%; height: auto; margin-left: -100%}
-@media (max-width: 570px) {
-  .stage-example {grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 16px}
+.optimization-stages .pipeline-detail {max-width: 440px; margin: 18px auto}
+.validation-checks {grid-template-columns: 30% 1fr; align-items: center; max-width: 1110px}
+.validation-checks figure {margin: 0 auto; width: min(100%,320px)}
+.validation-checks math {margin-top: 16px}
+.validation-checks dl {margin: 0}
+.validation-checks dt {font-weight: 700}
+.validation-checks dd {margin: 0}
+.validation-checks dd + dt {margin-top: 12px}
+@media (max-width: 1050px) {
+  #method .plates {display: grid; grid-template-columns: repeat(3,1fr); justify-items: center; padding: 0}
+}
+@media (max-width: 760px) {
+  .optimization-stages, .validation-checks {grid-template-columns: minmax(0,1fr)}
+  .validation-checks figure {max-width: 260px}
 }
 #correspondences {width: min(100%, 1030px); margin: 28px auto 12px}
 .no-webgl {width: min(100%, 680px)}
@@ -295,6 +312,9 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
   .plates {padding: 0; gap: 3px 8px}
   #method .plates {display: grid; grid-template-columns: auto auto; justify-items: start}
   #method .plates button:nth-child(even) {justify-self: end}
+}
+@media (max-width: 380px) {
+  #method .plates button {font-size: 4.3vw}
 }
 @media (max-width: 760px) {
   body {font-size: 16px}
