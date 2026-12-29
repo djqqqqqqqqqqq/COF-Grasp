@@ -77,7 +77,6 @@ figure img, figure video {display: block; width: 100%; height: auto}
 }
 .hands figcaption {text-align: center; margin: 0 auto; padding-top: 8px; font-weight: 700; color: #111; font-size: clamp(14px,1.4vw,17px)}
 /* Keep the object list separate from the stage controls and the turntables. */
-#object-heading {margin: 0; text-align: center; font-size: 18px; font-weight: 700}
 .objects {
   display: grid;
   grid-template-columns: repeat(6,minmax(0,1fr));
@@ -95,7 +94,8 @@ figure img, figure video {display: block; width: 100%; height: auto}
   text-align: center;
   white-space: nowrap;
 }
-.objects button:nth-last-child(-n+4) {grid-column: span 3}
+/* Inset each final pair by half a column, keeping the same spacing as the full rows. */
+.objects button:is(:nth-last-child(4), :nth-last-child(2)) {grid-column: 2 / span 2}
 .objects button::after {
   content: "";
   position: absolute;
@@ -140,14 +140,10 @@ figure img, figure video {display: block; width: 100%; height: auto}
     column-gap: clamp(24px,3vw,46px);
   }
   #grasps h2 {grid-column: 1 / -1}
-  #object-heading, #grasps .objects {
-    grid-column: 1;
+  #grasps .objects {
+    grid-area: 2 / 1 / 4 / 2;
     border-right: 1px solid var(--rule);
     padding-right: 3%;
-  }
-  #object-heading {grid-row: 2; display: grid; place-items: center}
-  #grasps .objects {
-    grid-row: 3;
     /* Buttons stay under the pointer when the next object has a different crop. */
     grid-auto-rows: clamp(45px, 4.6vw, 67px);
     align-content: start;
