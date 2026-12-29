@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; object-src 'none'; connect-src 'self'; media-src 'self' file: blob:; base-uri 'none'; form-action 'none'">
   <title>COF-Grasp Project Page · Shanghai Jiao Tong University</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="paper.css?v=25">
+  <link rel="stylesheet" href="paper.css?v=26">
   <link rel="stylesheet" href="cover.css?v=4">
   <link rel="preload" as="image" fetchpriority="high" href="assets/demo-title.jpg">
   <script defer src="assets/grasp-views.js"></script>
@@ -161,7 +161,8 @@
 
     <section id="grasps">
       <h2>Cross-Embodiment Visualizations</h2>
-      <div class="switches objects" role="group" aria-label="Object">
+      <h3 id="object-heading">Objects</h3>
+      <div class="switches objects" role="group" aria-labelledby="object-heading">
         <button type="button" data-object="trowel" data-series="O13" aria-pressed="true">Trowel</button>
         <button type="button" data-object="mouse" data-series="O05" aria-pressed="false">Mouse</button>
         <button type="button" data-object="scanning_gun" data-series="O08" aria-pressed="false">Scanner</button>
