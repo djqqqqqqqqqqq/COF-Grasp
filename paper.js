@@ -463,14 +463,19 @@ function showGrasps() {
   if (inView) prioritize?.([gridURL, step.dataset.src]);
 }
 
+// Track light on the glass without moving the label or the hit area.
+const objectMenu = document.querySelector('#grasps .objects');
+function lightObject(event) {
+  const button = event.target;
+  if (motion.matches || !button.hasAttribute('data-object')) return;
+  button.style.setProperty('--light', event.offsetX + 'px ' + event.offsetY + 'px');
+}
+objectMenu.addEventListener('pointerdown', lightObject, {passive:true});
+objectMenu.addEventListener('pointermove', lightObject, {passive:true});
+
 for (const choice of document.querySelectorAll('[data-object], #grasp-stages button')) {
   choice.onclick = () => {
     if (choice.getAttribute('aria-pressed') === 'true') return;
-    if (choice.dataset.series && !motion.matches) {
-      const previous = choice.parentElement.querySelector('[aria-pressed="true"]');
-      const dx = previous.offsetTop === choice.offsetTop ? previous.offsetLeft - choice.offsetLeft : 0;
-      choice.style.setProperty('--entry',Math.max(-24,Math.min(dx,24))+'px');
-    }
     selectButton(choice);
     showGrasps();
   };
