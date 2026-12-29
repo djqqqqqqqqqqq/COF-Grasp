@@ -463,11 +463,35 @@ function showGrasps() {
   if (inView) prioritize?.([gridURL, step.dataset.src]);
 }
 
-// Track light on the glass without moving the label or the hit area.
+// Move only the clear lens. A new choice can interrupt its flight at any point.
 const objectMenu = document.querySelector('#grasps .objects');
+const lens = document.createElement('span');
+lens.className = 'object-lens';
+lens.setAttribute('aria-hidden','true');
+objectMenu.querySelector('[aria-pressed="true"]').append(lens);
+let flight;
+function moveLens(choice) {
+  const from = lens.getBoundingClientRect();
+  flight?.cancel();
+  choice.append(lens);
+  if (motion.matches) return;
+  const to = lens.getBoundingClientRect();
+  const dx = from.x - to.x, dy = from.y - to.y;
+  const horizontal = Math.abs(dx) > Math.abs(dy);
+  const stretch = horizontal ? 'scale(1.24,.86)' : 'scale(.93,1.32)';
+  flight = lens.animate([
+    {transform: `translate(${dx}px,${dy}px)`},
+    {transform: `translate(${dx*.42}px,${dy*.42}px) ${stretch}`, offset: .32},
+    {transform: `translate(${-dx*.018}px,${-dy*.018}px) scale(.97,1.08)`, offset: .69},
+    {transform: 'none'}
+  ], {duration: 430, easing: 'cubic-bezier(.26,.62,.32,1)'});
+}
 function lightObject(event) {
   const button = event.target;
   if (motion.matches || !button.hasAttribute('data-object')) return;
+  const x = Math.min(1, Math.max(0, event.offsetX/button.clientWidth));
+  const y = Math.min(1, Math.max(0, event.offsetY/button.clientHeight));
+  button.style.setProperty('--pull', (x-.5)*9 + 'px ' + (y-.5)*6 + 'px');
   button.style.setProperty('--light', event.offsetX + 'px ' + event.offsetY + 'px');
 }
 objectMenu.addEventListener('pointerdown', lightObject, {passive:true});
@@ -476,6 +500,7 @@ objectMenu.addEventListener('pointermove', lightObject, {passive:true});
 for (const choice of document.querySelectorAll('[data-object], #grasp-stages button')) {
   choice.onclick = () => {
     if (choice.getAttribute('aria-pressed') === 'true') return;
+    if (choice.hasAttribute('data-object')) moveLens(choice);
     selectButton(choice);
     showGrasps();
   };

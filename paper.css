@@ -34,7 +34,7 @@ figure img, figure video {display: block; width: 100%; height: auto}
 /* Scale the displayed grid and its cells together, preserving the original crops. */
 .hands {
   --base-span: clamp(min(97vw,360px),48.5vw,740px);
-  --frame-span: calc(var(--base-span) * var(--gallery-scale, 1));
+  --frame-span: var(--gallery-width, var(--base-span));
   --cell-width: calc((var(--frame-span) - 4px) / 3);
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
@@ -43,9 +43,6 @@ figure img, figure video {display: block; width: 100%; height: auto}
   gap: 2px;
 }
 .hands.initial {--base-span: clamp(min(96vw,360px),48vw,690px)}
-@media (min-width: 1024px) {
-  #grasps:has([data-series="O18"][aria-pressed="true"]) .hands.initial {--base-span: min(49vw,788px)}
-}
 .hands figure {min-width: 0; margin: 14px 0 0; display: flex; flex-direction: column}
 .hand-media + .hand-media {margin-top: 3px}
 .hand-media {position: relative}
@@ -54,22 +51,22 @@ figure img, figure video {display: block; width: 100%; height: auto}
 .hands:not(.has-preview) canvas:not(.decoded) {opacity: 0}
 /* Keep selection feedback independent of video decoding. */
 @media (prefers-reduced-motion: no-preference) {
-  .objects button::after {
-    transition: box-shadow 260ms ease, transform 420ms cubic-bezier(.2,1.65,.32,1);
+  .objects button::before, .objects button::after {
+    transition: box-shadow 200ms, scale 380ms cubic-bezier(.22,1.7,.35,1), translate 250ms ease-out;
   }
-  .objects button::before {transition: opacity 300ms ease}
-  .objects button[aria-pressed="true"]::before {animation: glass-light 420ms ease-out}
-  .objects button:active::after {transform: scale(1.035,1.09); transition-duration: 120ms}
+  .object-lens::before {animation: rim-light 3.6s ease-in-out infinite alternate}
+  @media (hover: hover) {
+    .objects button:hover {--lift: 1.04 1.08; --shift: var(--pull,0 -1px)}
+  }
+  .objects button:active {--lift: 1.085 1.19; --shift: var(--pull,0 0)}
+  .objects button:active::before, .objects button:active::after {transition-duration: 90ms}
   #grasp-stages button::before {transition: background-color 120ms, border-color 120ms}
   #grasp-stages:has(+ .hands[aria-busy="true"]) button[aria-pressed="true"]::before {
     animation: buffering 1.2s ease-in-out 350ms infinite;
   }
   .hands.has-preview canvas.decoded {animation: reveal-video 130ms ease-out}
 }
-@keyframes glass-light {
-  from {opacity: 1; transform: scale(.65)}
-  55% {opacity: .8; transform: scale(1.08)}
-}
+@keyframes rim-light {from {background-position: 100% 50%} to {background-position: 0% 50%}}
 @keyframes buffering {50% {opacity: .42}}
 @keyframes reveal-video {from {opacity: .92} to {opacity: 1}}
 @media print {
@@ -94,12 +91,27 @@ figure img, figure video {display: block; width: 100%; height: auto}
 }
 /* Keep the object list separate from the stage controls and the turntables. */
 .objects {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: repeat(6,minmax(0,1fr));
   gap: 5px 0;
   font-size: clamp(14px,1.24vw,16px);
 }
+/* A faint, continuous reflection is visible through the clear centres. */
+.objects::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  mask-image: radial-gradient(ellipse closest-side, black 12%, transparent 100%);
+  background:
+    radial-gradient(ellipse 120% 82% at -10% 0%, transparent 49%, #00000007 70%, transparent 80%),
+    radial-gradient(ellipse 103% 79% at 90% 104%, transparent 45%, #00000006 70%, transparent 80%);
+}
 .objects button {
+  --rim: 5%;
   position: relative;
   isolation: isolate;
   display: block;
@@ -115,38 +127,47 @@ figure img, figure video {display: block; width: 100%; height: auto}
 /* Center the last two pairs with a little more space between the labels. */
 .objects button:is(:nth-last-child(4), :nth-last-child(2)) {grid-column: 2 / span 2; right: 10%}
 .objects button:is(:nth-last-child(3), :last-child) {left: 10%}
-.objects button::before, .objects button::after {
+.objects button::before, .objects button::after, .object-lens, .object-lens::before {
   content: "";
   position: absolute;
   pointer-events: none;
   border-radius: inherit;
+  inset: 0 var(--rim);
+  z-index: -1;
+}
+.objects button::before, .objects button::after {
+  scale: var(--lift, none);
+  translate: var(--shift, none);
 }
 .objects button::before {
-  z-index: -1;
-  inset: 0;
-  opacity: 0;
+  padding: 1px;
+  mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  mask-composite: exclude;
   transform-origin: var(--light,50% 50%);
-  background: radial-gradient(ellipse 42% 115% at var(--light,50% 50%), #fff, #fffa 38%, transparent);
+  background: radial-gradient(ellipse 38% 110% at var(--light,50% 50%), white, transparent),
+              linear-gradient(153deg,#0000000f,white 24%,#0000000a 49%,white 71%,#0000000c);
 }
 .objects button::after {
   z-index: -2;
-  inset: 0 5%;
-  background: linear-gradient(155deg, #fff9, #00000006 60%, #ffffff75);
-  box-shadow: inset 1px 1px 2px white, inset -1px -1px 2px #ffffffc9,
-              inset 0 -2px 8px #00000008, 0 2px 6px #00000009, 0 4px 16px #00000005;
+  box-shadow: inset 1px 1px 2px #fff, inset -1px -1px 2px #fff,
+              0 1px 3px #00000009, 0 3px 9px #00000005;
 }
-.objects button[aria-pressed="true"]::after {
-  box-shadow: inset 1px 1px 2px white, inset -1px -1px 2px #fffe,
-              inset 0 -6px 22px #00000018, 0 2px 5px #00000010, 0 6px 16px #0000000d;
+.object-lens {
+  overflow: hidden;
+  backdrop-filter: blur(3px) contrast(1.1);
+  box-shadow: inset 0 2px 2px white, inset 0 -1px 2px #0000000e,
+              0 2px 5px #0000000c, 0 6px 16px #00000006;
+}
+.object-lens::before {
+  inset: 0;
+  background: linear-gradient(115deg,transparent 28%,#00000009 38%,#fffd 46%,#fff4 49%,transparent 60%) 50% / 260% 100%;
 }
 @media (hover: hover) {
-  .objects button:hover::before {opacity: .8}
-  .objects button:hover::after {
-    box-shadow: inset 1px 1px 2px white, inset -1px -1px 2px #fffe,
-                inset 0 -5px 16px #00000012, 0 3px 7px #0000000d, 0 7px 18px #0000000e;
+  .objects button:hover:not([aria-pressed="true"])::after {
+    box-shadow: inset 1px 2px 3px white, inset -1px -2px 3px #0000000c, 0 4px 12px #00000010;
   }
 }
-.objects button:active::before {opacity: 1; transition-duration: 60ms}
+.objects button:is(:active,:hover)::before {padding: 2px}
 @media (forced-colors: active) {
   .objects button[aria-pressed="true"]::after {outline: 2px solid Highlight}
 }
@@ -175,10 +196,11 @@ figure img, figure video {display: block; width: 100%; height: auto}
 #grasp-stages button[aria-pressed="true"]::before {background: #202124; border-color: #202124; box-shadow: inset 0 0 0 2px white}
 @media (min-width: 930px) {
   #grasps {
-    --gallery-scale: .88;
+    --gallery-width: min(45.5vw,710px);
+    --row-pitch: clamp(49px,5.05vw,80px);
     --grasp-type: clamp(17px,1.55vw,20px);
     display: grid;
-    grid-template-columns: minmax(0,1fr) calc(min(49vw,788px) * var(--gallery-scale));
+    grid-template-columns: minmax(0,1fr) var(--gallery-width);
     grid-template-rows: auto max-content 1fr auto;
     column-gap: 8px;
   }
@@ -187,7 +209,7 @@ figure img, figure video {display: block; width: 100%; height: auto}
     grid-area: 2 / 1 / 4 / 2;
     border-right: 1px solid #d2d5d9;
     /* Buttons stay under the pointer when the next object has a different crop. */
-    grid-auto-rows: clamp(48px, 4.8vw, 76px);
+    grid-auto-rows: var(--row-pitch);
     align-content: start;
     align-items: center;
     row-gap: 0;
@@ -196,7 +218,16 @@ figure img, figure video {display: block; width: 100%; height: auto}
   }
   #grasps .objects button {height: auto}
   #grasp-stages, .hands, #gallery-cache {grid-column: 2}
-  .hands {align-self: center}
+  /* Fit all three poses between the stage controls and captions, without
+     stretching the canvases or moving the menu as the crop changes. */
+  .hands {
+    --row-limit: calc((8 * var(--row-pitch) - 2.8 * var(--grasp-type) - 30px) / 3);
+    --cell-width: min((var(--frame-span) - 4px) / 3, var(--row-limit) * var(--ratio));
+    margin-inline: 0;
+  }
+  .hands figure {margin-top: 5px; gap: 3px}
+  .hand-media + .hand-media {margin-top: auto}
+  .hands figcaption {padding-top: 4px}
   #grasp-stages {margin: 0 auto; gap: 3px clamp(8px,5vw - 39px,26px)}
   #grasp-stages button {gap: clamp(5px,1vw - 4px,8px)}
 }
@@ -409,8 +440,7 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
 @media (max-width: 530px) {
   #results .plates {font-size: clamp(12px, 3.3vw, 16px)}
   .frame button::before, .play-hand {width: 32px; height: 32px}
-  .objects button {font-size: clamp(12px, 3.05vw, 14px)}
-  .objects button::after {inset-inline: 2.5%}
+  .objects button {font-size: clamp(12px, 3.05vw, 14px); --rim: 2.5%}
   .real-clips {grid-template-columns: repeat(2,1fr)}
   .hands figcaption {font-size: clamp(12px, 3.5vw, 15px)}
   #fig-9 figcaption {font-size: clamp(12px, 3.8vw, 14px)}
