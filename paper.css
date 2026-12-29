@@ -319,24 +319,48 @@ figure img, figure video {display: block; width: 100%; height: auto}
 #method-optimization {
   display: grid;
   grid-template-columns: minmax(0,1fr);
-  width: 92%;
-  gap: 18px;
-  margin: 28px auto 0;
+  width: min(100%, 900px);
+  gap: 14px;
+  margin: 24px auto 0;
+  --icon: clamp(52px, 18.5%, 112px);
 }
 #method-optimization figure {
   display: flex;
   align-items: center;
-  gap: 4%;
+  gap: 3%;
   margin: 0;
 }
 #method-optimization figure:nth-child(even) {flex-direction: row-reverse}
-#method-optimization figcaption {flex: 1; min-width: 0; margin: 0; color: #111; container-type: inline-size}
+#method-optimization figcaption {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: #111;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: inherit;
+  align-items: center;
+}
 #method-optimization math {
+  width: max-content;
   font-family: "Latin Modern Math", "Cambria Math", math;
-  font-size: min(3.8cqw, 20px);
+  font-size: min(4.05cqw, 20px);
   font-weight: 700;
 }
-.pipeline-detail {position: relative; flex: 0 0 clamp(52px, 18.5%, 156px); aspect-ratio: 1; overflow: hidden}
+.pipeline-detail {position: relative; flex: 0 0 var(--icon); aspect-ratio: 1; overflow: hidden}
+@media (min-width: 900px) {
+  /* Balance the alternating icons so the equations share one center line. */
+  #method-optimization figure {gap: 12px; --tint: #406dca}
+  #method-optimization figure:nth-child(2) {--tint: #dc263c}
+  #method-optimization figure:nth-child(3) {--tint: #efbc20}
+  #method-optimization figure:nth-child(4) {--tint: #06b864}
+  #method-optimization figure:nth-child(5) {--tint: #f5841c}
+  #method-optimization figure:nth-child(6) {--tint: #999}
+  #method-optimization figure::after {content: ""; flex: 0 0 var(--icon)}
+  #method-optimization figcaption {gap: 18px}
+  #method-optimization figcaption::before, #method-optimization figcaption::after {content: ""; flex: 1}
+  #method-optimization figcaption::before {height: 1px; background: var(--tint); opacity: .38}
+}
 #method-optimization figure:nth-child(3n+1) {--x: 1570}
 #method-optimization figure:nth-child(3n+2) {--x: 1805}
 #method-optimization figure:nth-child(3n) {--x: 2041}
@@ -351,7 +375,6 @@ figure img, figure video {display: block; width: 100%; height: auto}
 }
 @media (max-width: 850px) {
   #method .plates {font-size: clamp(15px,2.25vw,17px); padding: 0; column-gap: 1.3vw}
-  #method-optimization {width: 100%}
 }
 /* The 2000 px source has white gutters around x=640 and x=1320. */
 #correspondences {
@@ -472,9 +495,10 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
   display:block !important; position:absolute; inset:0 0 auto; visibility:hidden; pointer-events:none
 }
 #method-5 iframe {margin-top:0}
-#method-5 iframe:not([height]) {height:calc(121px + clamp(216px,17vw,248px)); opacity:0}
+#method-5 iframe:not([height]) {height:calc(121px + clamp(300px,35.88vw,420px)); opacity:0}
 #method-5 iframe[height] ~ .still {display:none}
-@media(max-width:669px) {#method-5 iframe:not([height]) {height:594px}}
+@media(max-width:870px) {#method-5 iframe:not([height]) {height:424px}}
+@media(max-width:669px) {#method-5 iframe:not([height]) {height:calc(380px + clamp(280px,80vw,351px))}}
 
 /* One centered, non-interactive spinner per video or composite. */
 .hands, .charts, .real-clips {position:relative}
