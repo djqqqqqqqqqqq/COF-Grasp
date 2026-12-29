@@ -221,38 +221,41 @@ figure img, figure video {display: block; width: 100%; height: auto}
 .model-actions button:hover {color: #000; background: #eee}
 .model-actions svg {width: 19px; height: 19px; fill: currentColor}
 #spin:not(.playing) .stop, #spin.playing .run {display: none}
-/* The two stages and the virtual forces are details of the paper's pipeline figure. */
+/* Use the two icon rows in the paper's 2880 × 1129 pipeline figure. */
 #method .plates {column-gap: 12px}
 #method .plates button {white-space: nowrap}
-#method math {font-size: clamp(14px,4.4vw,23px)}
-.objective {margin: 24px auto}
-.optimization-stages, .validation-checks {display: grid; gap: 26px 5%; margin: 25px auto}
-.optimization-stages {grid-template-columns: repeat(2,minmax(0,1fr))}
-.optimization-stages h3 {font-size: 21px; font-weight: 600; text-align: center; margin: 0}
-.pipeline-detail {--w: 699; --h: 228; --x: 1570; aspect-ratio: var(--w)/var(--h); overflow: hidden}
+.objective {font-size: clamp(14px,4.4vw,23px); margin: 24px auto}
+.optimization-stage {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  align-items: center;
+  gap: 20px 5%;
+  margin: 32px auto 0;
+  max-width: 1120px;
+}
+.optimization-stage + .optimization-stage {border-top: 1px solid var(--rule); padding-top: 30px}
+.stage-diagram h3 {font-size: 21px; font-weight: 600; text-align: center; margin: 0 0 18px}
+.stage-terms {container-type: inline-size}
+.stage-terms math {font-size: min(4.45cqw,21px)}
+.stage-terms math + math {margin-top: 13px}
+.stage-terms p {margin-top: 18px}
+.pipeline-detail {width: min(100%,440px); margin: auto; aspect-ratio: 699/228; overflow: hidden}
 .pipeline-detail.coarse {--y: 267}
 .pipeline-detail.fine {--y: 741}
-.pipeline-detail.forces {--w: 397; --h: 290; --x: 2448; --y: 137}
 .pipeline-detail img {
   display: block;
-  width: calc(100% * 2880 / var(--w));
+  width: calc(100% * 2880 / 699);
   height: auto;
-  transform: translate(calc(-100% * var(--x) / 2880),calc(-100% * var(--y) / 1129));
+  transform: translate(calc(-100% * 1570 / 2880),calc(-100% * var(--y) / 1129));
 }
-.optimization-stages .pipeline-detail {max-width: 440px; margin: 18px auto}
-.validation-checks {grid-template-columns: 30% 1fr; align-items: center; max-width: 1110px}
-.validation-checks figure {margin: 0 auto; width: min(100%,320px)}
-.validation-checks math {margin-top: 16px}
-.validation-checks dl {margin: 0}
-.validation-checks dt {font-weight: 700}
-.validation-checks dd {margin: 0}
-.validation-checks dd + dt {margin-top: 12px}
-@media (max-width: 1050px) {
-  #method .plates {display: grid; grid-template-columns: repeat(3,1fr); justify-items: center; padding: 0}
+@media (min-width: 761px) {
+  .optimization-stage + .optimization-stage .stage-diagram {order: 1}
 }
 @media (max-width: 760px) {
-  .optimization-stages, .validation-checks {grid-template-columns: minmax(0,1fr)}
-  .validation-checks figure {max-width: 260px}
+  .optimization-stage {grid-template-columns: minmax(0,1fr)}
+}
+@media (max-width: 850px) {
+  #method .plates {font-size: clamp(15px,2.25vw,17px); padding: 0; column-gap: 1.3vw}
 }
 #correspondences {width: min(100%, 1030px); margin: 28px auto 12px}
 .no-webgl {width: min(100%, 680px)}
@@ -310,8 +313,11 @@ pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-h
   td, th {padding: 8px 3px}
   td span {display: block}
   .plates {padding: 0; gap: 3px 8px}
-  #method .plates {display: grid; grid-template-columns: auto auto; justify-items: start}
-  #method .plates button:nth-child(even) {justify-self: end}
+  #method .plates {font-size: 16px; justify-content: center; column-gap: 4%}
+}
+@media (max-width: 445px) {
+  #method .plates {display: grid; grid-template-columns: auto auto; justify-items: center; justify-content: space-around; column-gap: 8px}
+  #method .plates button:last-child {grid-column: 1 / -1}
 }
 @media (max-width: 380px) {
   #method .plates button {font-size: 4.3vw}
