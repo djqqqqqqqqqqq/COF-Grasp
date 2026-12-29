@@ -138,18 +138,20 @@ figure img, figure video {display: block; width: 100%; height: auto}
   #grasps h2 {grid-column: 1 / -1}
   #grasps .objects {
     grid-area: 2 / 1 / 4 / 2;
-    grid-template-columns: repeat(2,minmax(0,1fr));
+    grid-template-columns: repeat(6,minmax(0,1fr));
     /* Buttons stay under the pointer when the next object has a different crop. */
-    grid-auto-rows: clamp(38px, 3.9vw, 56px);
+    grid-auto-rows: clamp(51px, 5.1vw, 72px);
     align-content: start;
     align-items: center;
     row-gap: 0;
     margin: 0;
     border-right: 1px solid var(--rule);
-    padding-right: 6%;
-    font-size: clamp(15px,1.28vw,17px);
+    padding-right: 3%;
+    font-size: clamp(15px,1.28vw,16px);
   }
-  #grasps .objects button {height: auto}
+  #grasps .objects button {grid-column: span 2; height: auto}
+  /* Keep the two knife variants and the two screwdrivers together. */
+  #grasps .objects :is([data-object^="knife_"],[data-object$="_screwdriver"]) {grid-column: span 3}
   #grasp-stages, .hands, #gallery-cache {grid-column: 2}
   .hands {align-self: center}
   #grasp-stages {margin: 0 auto; gap: 3px clamp(14px,2vw,36px); font-size: clamp(15px,1.36vw,17px)}
