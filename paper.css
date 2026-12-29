@@ -336,7 +336,6 @@ figure img, figure video {display: block; width: 100%; height: auto}
 #method-optimization {
   display: grid;
   grid-template-columns: minmax(0,1fr);
-  width: min(100%, 900px);
   gap: 14px;
   margin: 24px auto 0;
   --icon: clamp(52px, 18.5%, 112px);
@@ -350,8 +349,8 @@ figure img, figure video {display: block; width: 100%; height: auto}
   gap: 3%;
   margin: 0;
   border-radius: 22px;
-  background: linear-gradient(var(--dir), color-mix(in srgb, var(--tint) 7%, white),
-    color-mix(in srgb, var(--tint) 3%, white) 50%, transparent 94%);
+  background: linear-gradient(var(--dir), color-mix(in srgb, var(--tint) 14%, white),
+    color-mix(in srgb, var(--tint) 6%, white) 50%, transparent 95%);
 }
 #method-optimization figure:nth-child(even) {flex-direction: row-reverse; --dir: to left}
 #method-optimization figure:nth-child(2) {--tint: #d61935; --term: #b51630}
@@ -389,14 +388,14 @@ figure img, figure video {display: block; width: 100%; height: auto}
   /* Balance the alternating icons so the equations share one center line. */
   #method-optimization figure {gap: 12px}
   #method-optimization figure::after {content: ""; flex: 0 0 var(--icon)}
-  #method-optimization figcaption {gap: 18px}
+  #method-optimization figcaption {gap: clamp(6px,6vw - 48px,18px)}
   #method-optimization figcaption::before, #method-optimization figcaption::after {content: ""; flex: 1}
   #method-optimization figcaption::before {
     height: 8px;
     background:
       radial-gradient(circle, var(--tint) 2px, transparent 3px) right center / 8px 8px no-repeat,
-      linear-gradient(var(--dir), color-mix(in srgb, var(--tint) 18%, white),
-        color-mix(in srgb, var(--tint) 68%, white)) center / calc(100% - 7px) 1px no-repeat;
+      linear-gradient(var(--dir), color-mix(in srgb, var(--tint) 34%, white),
+        color-mix(in srgb, var(--tint) 84%, white)) center / calc(100% - 7px) 1px no-repeat;
   }
   #method-optimization figure:nth-child(even) figcaption::before {background-position: left, center}
 }
@@ -420,11 +419,11 @@ figure img, figure video {display: block; width: 100%; height: auto}
   display: grid;
   grid-template-columns: repeat(3, minmax(0,clamp(184px,16.16vw,245px)));
   justify-content: space-between;
-  max-width: clamp(710px,66vw,980px);
   gap: 5%;
   margin: 28px auto 12px;
 }
-#correspondences > * {aspect-ratio: 640/653; min-width: 0}
+#correspondences > * {aspect-ratio: 640/653; min-width: 0; filter: contrast(1.045) saturate(1.08)}
+#method-optimization, #correspondences {margin-inline: var(--method-edges, auto)}
 #correspondences img {object-fit: cover; object-position: 48.2353% center}
 #correspondences > img:first-child {object-position: left}
 #correspondences > img:last-child {object-position: right}

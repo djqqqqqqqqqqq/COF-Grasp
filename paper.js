@@ -199,6 +199,20 @@ for (const group of document.querySelectorAll('.plates')) {
     };
   }
 }
+
+// Use the centers of the outer Method tabs as the two figure margins.
+const methodTabs = document.querySelector('#method .plates');
+const alignMethod = new ResizeObserver(() => {
+  const bar = methodTabs.getBoundingClientRect();
+  const first = methodTabs.firstElementChild.getBoundingClientRect();
+  const last = methodTabs.lastElementChild.getBoundingClientRect();
+  const start = first.left + first.width / 2 - bar.left;
+  const end = bar.right - last.right + last.width / 2;
+  methodTabs.parentElement.style.setProperty('--method-edges',
+    first.top === last.top ? `${start}px ${end}px` : 'auto');
+});
+for (const tab of [methodTabs, methodTabs.firstElementChild, methodTabs.lastElementChild]) alignMethod.observe(tab);
+
 const uprightSlots = new Set(["O13/allegrohand/03","O13/linkerhand/02","O13/shadowhand/02","O14/allegrohand/03","O14/linkerhand/03","O14/shadowhand/03","O18/allegrohand/01","O18/linkerhand/01","O18/linkerhand/03","O18/shadowhand/02","O19/allegrohand/01","O19/allegrohand/03","O19/linkerhand/03","O19/shadowhand/01","O19/shadowhand/02","O21/allegrohand/02","O21/linkerhand/02","O21/shadowhand/03"]);
 const hands = document.querySelector('.hands');
 const stages = document.querySelector('#grasp-stages');
