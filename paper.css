@@ -171,7 +171,13 @@ figure img, figure video {display: block; width: 100%; height: auto}
 @media (forced-colors: active) {
   .objects button[aria-pressed="true"]::after {outline: 2px solid Highlight}
 }
-#grasp-stages {gap: 3px clamp(14px,3.2vw,44px); margin: 16px auto 0; font-size: var(--grasp-type,18px)}
+#grasp-stages {
+  justify-content: space-between;
+  gap: 4px 6px;
+  width: min(100%, max(400px,48.5vw));
+  margin: 16px auto 0;
+  font-size: var(--grasp-type,clamp(15px,1.9vw,17px));
+}
 #grasp-stages button {
   display: inline-flex;
   align-items: center;
@@ -228,17 +234,17 @@ figure img, figure video {display: block; width: 100%; height: auto}
   .hands figure {margin-top: 5px; gap: 3px}
   .hand-media + .hand-media {margin-top: auto}
   .hands figcaption {padding-top: 4px}
-  #grasp-stages {margin: 0 auto; gap: 3px clamp(8px,5vw - 39px,26px)}
+  #grasp-stages {width: 100%; padding-inline: 1.5%; margin: 0}
   #grasp-stages button {gap: clamp(5px,1vw - 4px,8px)}
 }
 @media (max-width: 662px) {
-  #grasp-stages {gap: 4px 2vw; font-size: clamp(13px,3.65vw,17px); margin-top: 12px}
+  #grasp-stages {font-size: clamp(13px,3.65vw,17px); margin-top: 12px}
   #grasp-stages button {gap: 5px; padding-inline: 0}
   #grasp-stages button::before {width: 8px; height: 8px; border-width: 1px}
   #grasp-stages button[aria-pressed="true"]::before {box-shadow: inset 0 0 0 1px white}
 }
 @media (max-width: 360px) {
-  #grasp-stages {display: grid; grid-template-columns: repeat(2, max-content); justify-content: space-around}
+  #grasp-stages {display: grid; grid-template-columns: repeat(2, max-content)}
   #grasp-stages button {justify-content: start}
 }
 /* The first photographic column starts 100 pixels into a 2880 px figure. */
@@ -313,24 +319,24 @@ figure img, figure video {display: block; width: 100%; height: auto}
 #method-optimization {
   display: grid;
   grid-template-columns: minmax(0,1fr);
-  max-width: 660px;
-  gap: 16px;
+  width: 92%;
+  gap: 18px;
   margin: 28px auto 0;
 }
 #method-optimization figure {
   display: flex;
   align-items: center;
-  gap: 2%;
+  gap: 4%;
   margin: 0;
 }
 #method-optimization figure:nth-child(even) {flex-direction: row-reverse}
-#method-optimization figcaption {flex: 1; margin: 0; color: #111; container-type: inline-size}
+#method-optimization figcaption {flex: 1; min-width: 0; margin: 0; color: #111; container-type: inline-size}
 #method-optimization math {
   font-family: "Latin Modern Math", "Cambria Math", math;
-  font-size: min(4.5cqw, 23px);
+  font-size: min(3.7cqw, 20px);
   font-weight: 700;
 }
-.pipeline-detail {position: relative; flex: 0 0 clamp(52px, 18%, 108px); aspect-ratio: 1; overflow: hidden}
+.pipeline-detail {position: relative; flex: 0 0 clamp(52px, 17%, 156px); aspect-ratio: 1; overflow: hidden}
 #method-optimization figure:nth-child(3n+1) {--x: 1570}
 #method-optimization figure:nth-child(3n+2) {--x: 1805}
 #method-optimization figure:nth-child(3n) {--x: 2041}
@@ -345,6 +351,7 @@ figure img, figure video {display: block; width: 100%; height: auto}
 }
 @media (max-width: 850px) {
   #method .plates {font-size: clamp(15px,2.25vw,17px); padding: 0; column-gap: 1.3vw}
+  #method-optimization {width: 100%}
 }
 /* The 2000 px source has white gutters around x=640 and x=1320. */
 #correspondences {

@@ -78,8 +78,7 @@
 #cover .resources a {color: #fff; background: #24262a; text-decoration: none}
 #cover .resources .star-link svg {fill: #ffce53; stroke: #ffce53}
 #cover .resources a:hover {background: #08090a}
-#cover .resources button:disabled {background: #f0f1f2; border-color: #e1e3e6; color: #858991; opacity: 1; cursor: not-allowed}
-#cover .resources small {font-size: .83em; font-weight: 400}
+#cover .resources button:disabled {background: #fff; border-color: #d7dce2; color: #242930; -webkit-text-fill-color: currentColor; opacity: 1; cursor: default}
 
 #video {padding: 0 0 22px}
 .film {position: relative; width: 100%; margin: auto}
