@@ -133,7 +133,6 @@
   #cover .resources {gap: 6px; flex-wrap: wrap}
   #cover .resources > * {min-width: 0; padding-inline: clamp(6px, 2vw, 11px); gap: 4px; font-size: 14px; white-space: nowrap}
   #cover .resources svg {width: 18px; height: 18px}
-  #cover .resources .star-link span span {display: none}
 }
 @media(max-width: 365px) {
   .chapters {grid-template-columns: repeat(2,1fr)}
@@ -146,10 +145,6 @@
 }
 @media(max-width: 400px) {
   #cover .resources > * {font-size: 13px; padding-inline: 5px}
-}
-@media(max-width: 379px) {
-  #cover .resources .star-link {min-width: 36px}
-  #cover .resources .star-link span {display: none}
 }
 @media(max-width: 359px) {
   #cover .resources {gap: 3px}
