@@ -453,8 +453,7 @@ th {font-weight: 600}
 th:first-child {text-align: left}
 thead th {border-block: 1.5px solid #222}
 tbody tr:last-child > * {border-color: #222}
-.bib-heading {display: flex; justify-content: space-between; align-items: center; font-size: 15px; color: #444; margin-bottom: 10px}
-#copy {text-decoration: underline; text-underline-offset: 4px; color: #111}
+#copy {display: block; margin: 0 0 10px auto; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; color: #111}
 pre {margin: 0; background: #f6f6f6; padding: 19px 21px; font-size: 14px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; color: #171717}
 #contact address {display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 16px; font-style: normal; font-weight: 700}
 #contact address a {display: block; font-size: 16px; font-weight: 400; color: #42454a; text-decoration-color: #c4c7cc; overflow-wrap: anywhere}
